@@ -1,0 +1,33 @@
+rules_version = '2';
+// Regras do banco: cada pessoa só enxerga o próprio documento users/{uid}.
+// O conteúdo já chega criptografado do navegador; estas regras impedem que
+// alguém leia, apague ou sobrescreva o cofre de outra pessoa.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function validDoc() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['v', 'vault', 'data'])
+        && d.keys().hasAll(['v', 'vault', 'data'])
+        && d.v == 1
+        && d.vault is string && d.vault.size() < 8000
+        && d.data is string && d.data.size() < 900000;
+    }
+
+    match /users/{uid} {
+      allow get, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.auth.token.email_verified == true
+        && validDoc();
+    }
+
+    // qualquer outro caminho: negado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

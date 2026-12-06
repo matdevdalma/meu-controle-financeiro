@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- segurança: só carrega código deste site e só conversa com o Firebase -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#05070d">
+  <title>Meu Controle Financeiro</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- ================= ENTRADA (login / cadastro) ================= -->
+  <div id="auth" class="auth" hidden>
+    <aside class="auth-brand" aria-hidden="true">
+      <div class="auth-logo"><span class="brand-mark"><svg viewBox="0 0 32 32"><path d="M7 21l6-6 4 4 8-9" /></svg></span>Meu Controle Financeiro</div>
+      <h1>Saiba hoje se o seu mês <span class="grad-text">fecha</span>.</h1>
+      <ul class="auth-points">
+        <li><i>🔒</i><div><strong>Criptografia ponta a ponta</strong><span>Seus números saem do aparelho embaralhados. Nem o servidor consegue ler.</span></div></li>
+        <li><i>📅</i><div><strong>Saldo de cada dia</strong><span>Contas fixas, parcelas e o dia exato em que o saldo fica negativo.</span></div></li>
+        <li><i>🚗</i><div><strong>Modo Uber</strong><span>Meta diária, lucro de cada dia, R$/km e R$/hora.</span></div></li>
+      </ul>
+      <div class="auth-card-mock">
+        <span class="mock-label">Saldo previsto no fim do mês</span>
+        <strong>R$ 2.481,90</strong>
+        <svg viewBox="0 0 220 60" preserveAspectRatio="none"><path d="M0 48 L20 40 L40 44 L60 30 L80 34 L100 22 L120 28 L140 16 L160 20 L180 10 L200 14 L220 6" /></svg>
+        <span class="mock-chip">meta de hoje · R$ 148,00</span>
+      </div>
+    </aside>
+
+    <main class="auth-panel">
+      <section class="auth-screen" data-screen="welcome">
+        <h2>Bem-vindo</h2>
+        <p class="muted">Controle o seu dinheiro em qualquer aparelho, com seus dados protegidos.</p>
+        <button class="btn btn-primary btn-lg btn-block" data-go="signup">Criar conta grátis</button>
+        <button class="btn btn-ghost btn-lg btn-block" data-go="login">Já tenho conta</button>
+        <button class="link-btn auth-local" id="useLocal">Usar sem conta (dados só neste aparelho)</button>
+        <p class="form-error" role="alert"></p>
+      </section>
+
+      <form class="auth-screen" data-screen="login" novalidate>
+        <h2>Entrar</h2>
+        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+        <label class="field"><span>Senha</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="check-line"><input type="checkbox" name="remember" checked> Manter conectado neste aparelho</label>
+        <p class="form-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Entrar</button>
+        <div class="auth-links"><button type="button" class="link-btn" data-go="forgot">Esqueci a senha</button><button type="button" class="link-btn" data-go="signup">Criar conta</button></div>
+      </form>
+
+      <form class="auth-screen" data-screen="signup" novalidate>
+        <h2>Criar conta</h2>
+        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+        <label class="field"><span>Senha <em>(mínimo 10 caracteres)</em></span><input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+        <div class="strength" aria-live="polite"><span class="strength-bar"><i></i></span><small class="strength-text"></small></div>
+        <label class="field"><span>Repita a senha</span><input name="password2" type="password" autocomplete="new-password" required></label>
+        <label class="check-line"><input type="checkbox" name="terms"> Li e aceito a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a></label>
+        <p class="form-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Criar conta</button>
+        <div class="auth-links"><button type="button" class="link-btn" data-go="login">Já tenho conta</button></div>
+      </form>
+
+      <section class="auth-screen" data-screen="verify">
+        <div class="auth-icon">✉️</div>
+        <h2>Confirme seu e-mail</h2>
+        <p class="muted">Enviamos um link para <strong data-fill="email"></strong>. Abra (olhe também o spam), clique no link e volte aqui.</p>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-lg btn-block" id="verifiedBtn">Já confirmei</button>
+        <div class="auth-links"><button class="link-btn" id="resendBtn">Reenviar e-mail</button><button class="link-btn" data-action="signout">Sair</button></div>
+      </section>
+
+      <section class="auth-screen" data-screen="recovery-show">
+        <div class="auth-icon">🔑</div>
+        <h2>Sua chave de recuperação</h2>
+        <p class="muted">Ela é a <strong>única</strong> forma de recuperar seus dados se você esquecer a senha. Ninguém, nem o suporte, consegue gerar outra. Guarde fora deste aparelho (papel, gerenciador de senhas).</p>
+        <code class="recovery-code" id="recoveryCode"></code>
+        <div class="row">
+          <button class="btn btn-ghost btn-block" id="copyRecovery">Copiar</button>
+          <button class="btn btn-ghost btn-block" id="downloadRecovery">Baixar .txt</button>
+        </div>
+        <label class="check-line"><input type="checkbox" id="recoverySaved"> Guardei minha chave em lugar seguro</label>
+        <p class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-lg btn-block" id="recoveryDone" disabled>Continuar</button>
+      </section>
+
+      <form class="auth-screen" data-screen="unlock" novalidate>
+        <div class="auth-icon">🔐</div>
+        <h2>Desbloquear</h2>
+        <p class="muted">Olá, <strong data-fill="email"></strong>. Digite sua senha para abrir seus dados.</p>
+        <label class="field"><span>Senha</span><input name="password" type="password" autocomplete="current-password" required></label>
+        <label class="check-line"><input type="checkbox" name="remember" checked> Lembrar neste aparelho</label>
+        <p class="form-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Abrir</button>
+        <div class="auth-links"><button type="button" class="link-btn" data-go="forgot">Esqueci a senha</button><button type="button" class="link-btn" data-action="signout">Sair desta conta</button></div>
+      </form>
+
+      <form class="auth-screen" data-screen="recover" novalidate>
+        <div class="auth-icon">🔑</div>
+        <h2>Use sua chave de recuperação</h2>
+        <p class="muted">Sua senha mudou. Para abrir os dados, digite a chave de recuperação que você guardou no cadastro. É só desta vez.</p>
+        <label class="field"><span>Chave de recuperação</span><input name="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" required></label>
+        <p class="form-error" role="alert"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Recuperar meus dados</button>
+        <div class="auth-links"><button type="button" class="link-btn" data-action="signout">Sair</button></div>
+      </form>
+
+      <form class="auth-screen" data-screen="forgot" novalidate>
+        <h2>Esqueci a senha</h2>
+        <p class="muted">Enviaremos um link para criar uma senha nova. Depois, entre com ela e tenha sua <strong>chave de recuperação</strong> em mãos: os dados só abrem com ela.</p>
+        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+        <p class="form-error" role="alert"></p>
+        <p class="form-ok" role="status"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Enviar link</button>
+        <div class="auth-links"><button type="button" class="link-btn" data-go="login">Voltar</button></div>
+      </form>
+
+      <section class="auth-screen" data-screen="loading">
+        <div class="lock-spin" aria-hidden="true"></div>
+        <h2 data-fill="loading">Abrindo seus dados…</h2>
+        <p class="muted">Descriptografando no seu aparelho.</p>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= APP ================= -->
+  <div class="app" id="app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 21l6-6 4 4 8-9" /></svg></span>
+        <div>
+          <strong>Meu Controle Financeiro</strong>
+          <small id="brandSub">seu dinheiro, dia a dia</small>
+        </div>
+      </div>
+
+      <nav class="month-nav" id="monthNav" aria-label="Mês">
+        <button class="icon-btn" id="prevMonth" aria-label="Mês anterior">‹</button>
+        <button class="month-label" id="monthLabel" title="Voltar para o mês atual"></button>
+        <button class="icon-btn" id="nextMonth" aria-label="Próximo mês">›</button>
+      </nav>
+
+      <div class="top-right">
+        <label class="switch" title="Liga o controle próprio para motorista de aplicativo">
+          <input type="checkbox" id="uberToggle">
+          <span class="switch-track" aria-hidden="true"><span class="switch-thumb">🚗</span></span>
+          <span class="switch-label">Modo Uber</span>
+        </label>
+        <button class="account-btn" id="accountBtn" aria-label="Minha conta">
+          <span class="avatar" id="avatar">?</span>
+          <span class="sync-dot" id="syncDot" aria-hidden="true"></span>
+        </button>
+      </div>
+
+    </header>
+
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Seções">
+      <span class="tab-indicator" aria-hidden="true"></span>
+      <button role="tab" data-tab="hoje">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <span>Hoje</span><i class="tab-alert" id="tabAlert" hidden></i>
+      </button>
+      <button role="tab" data-tab="mes">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <span>Mês</span>
+      </button>
+      <button role="tab" data-tab="uber" id="uberTab" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1.2-3.5h5.6L16 11"/><circle cx="8" cy="17.5" r="1.8"/><circle cx="16" cy="17.5" r="1.8"/></svg>
+        <span>Uber</span>
+      </button>
+      <button role="tab" data-tab="futuro">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg>
+        <span>Futuro</span>
+      </button>
+      <button role="tab" data-tab="contas">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+        <span>Contas</span>
+      </button>
+    </nav>
+
+    <section id="banner" class="banner glass" aria-label="Ações"></section>
+    <section id="simBar" class="sim-bar glass" hidden></section>
+
+    <section id="summary" class="summary" aria-label="Resumo do mês" data-pages="mes futuro contas"></section>
+
+    <!-- ========== HOJE ========== -->
+    <section class="tab-page" data-page="hoje">
+      <div id="heroCard" class="hero-card"></div>
+      <div class="today-grid">
+        <div class="today-col">
+          <div id="goalCard" class="glass panel goal-card"></div>
+
+          <form id="shiftForm" class="glass panel shift-card" novalidate>
+            <div class="panel-head"><h2 id="shiftTitle">Fechar o dia</h2><span class="muted">o dia inteiro, de todos os apps</span></div>
+            <div class="row">
+              <label class="field"><span>Entrou</span><input id="sGross" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="sGrossHelp"></label>
+              <label class="field"><span>Saiu</span><input id="sSpent" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="sSpentHelp"></label>
+            </div>
+            <p class="shift-help muted small"><span id="sGrossHelp">Entrou: o que caiu para você no dia (Uber, 99, particular), já sem pedágio e lanche.</span> <span id="sSpentHelp">Saiu: combustível do dia.</span></p>
+            <details class="shift-more" id="shiftMore">
+              <summary>Mais detalhes <em>(opcional)</em></summary>
+              <div class="row">
+                <label class="field"><span>Data</span><input id="sDate" type="date"></label>
+                <label class="field"><span>Km rodados</span><input id="sKm" inputmode="numeric" autocomplete="off" placeholder="0"></label>
+                <label class="field"><span>Horas rodando</span><input id="sTime" autocomplete="off" placeholder="ex.: 8h30"></label>
+              </div>
+            </details>
+            <p class="shift-result" id="shiftResult"></p>
+            <p class="form-error" id="shiftError" role="alert"></p>
+            <div class="row">
+              <button type="button" class="btn btn-ghost" id="shiftCancel" hidden>Cancelar edição</button>
+              <button type="submit" class="btn btn-primary btn-block" id="shiftSubmit">Fechar o dia</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="today-col">
+          <div id="alertCard" class="glass panel alert-card"></div>
+          <div class="glass panel">
+            <div class="panel-head"><h2>Movimentações de hoje</h2><button class="btn btn-small" id="todayAdd">+ Lançamento</button></div>
+            <ul id="todayItems" class="items"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== MÊS ========== -->
+    <section class="tab-page" data-page="mes">
+      <div class="glass panel chart-panel">
+        <div class="panel-head"><h2>Evolução do saldo</h2><span class="muted" id="monthChartHint">passe o mouse ou toque no gráfico · clique para abrir o dia</span></div>
+        <div id="monthChart" class="chart"></div>
+      </div>
+      <div class="main">
+        <div class="calendar-panel glass">
+          <div class="panel-head">
+            <h2>Calendário</h2>
+            <div class="legend">
+              <span><i class="dot dot-in"></i>entrada</span>
+              <span><i class="dot dot-out"></i>saída</span>
+              <span class="legend-sim"><i class="dot dot-sim"></i>ganho simulado</span>
+              <span><i class="dot dot-neg"></i>saldo negativo</span>
+            </div>
+          </div>
+          <div class="weekdays" aria-hidden="true">
+            <span>dom</span><span>seg</span><span>ter</span><span>qua</span><span>qui</span><span>sex</span><span>sáb</span>
+          </div>
+          <div id="calendar" class="calendar" role="grid"></div>
+        </div>
+        <aside id="dayPanel" class="day-panel glass" aria-live="polite"></aside>
+      </div>
+      <div class="grid-2">
+        <div class="glass panel">
+          <div class="panel-head"><h2>Linha do tempo</h2><span class="muted" id="timelineHint"></span></div>
+          <ol id="timeline" class="timeline"></ol>
+        </div>
+        <div class="glass panel">
+          <div class="panel-head"><h2>Para onde foi o dinheiro</h2><span class="muted" id="categoriesHint"></span></div>
+          <div id="categories" class="categories"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== UBER ========== -->
+    <section class="tab-page" data-page="uber">
+      <div class="uber-head">
+        <div class="segmented" id="uberPeriod" role="radiogroup" aria-label="Período">
+          <button type="button" data-value="week">Esta semana</button>
+          <button type="button" data-value="month">Este mês</button>
+          <button type="button" data-value="last">Mês passado</button>
+        </div>
+        <span class="muted" id="uberRange"></span>
+      </div>
+      <div id="uberStats" class="kpis"></div>
+      <div class="grid-2">
+        <div class="glass panel chart-panel">
+          <div class="panel-head"><h2>Lucro por semana</h2><span class="muted">últimas 8 semanas</span></div>
+          <div id="uberChart" class="chart"></div>
+        </div>
+        <div class="glass panel">
+          <div class="panel-head"><h2>Por dia da semana</h2><span class="muted">lucro médio no período</span></div>
+          <div id="uberApps" class="categories categories-1"></div>
+        </div>
+      </div>
+      <div class="glass panel">
+        <div class="panel-head"><h2>Entrada e saída de cada dia</h2><span class="muted" id="shiftCount"></span></div>
+        <div id="shiftList" class="shift-list"></div>
+      </div>
+    </section>
+
+    <!-- ========== FUTURO ========== -->
+    <section class="tab-page" data-page="futuro">
+      <div class="future-grid">
+        <div class="glass panel chart-panel">
+          <div class="panel-head"><h2>Projeção de saldo</h2><span class="muted">fim de cada mês · clique para abrir</span></div>
+          <div id="projChart" class="chart"></div>
+          <div id="projection" class="projection"></div>
+        </div>
+        <div class="future-side">
+          <div class="glass panel sim-cta">
+            <h2>E se eu lucrar R$ X por mês?</h2>
+            <p class="muted">Teste um lucro mensal e veja se a conta fecha, sem mexer nos dados reais.</p>
+            <button class="btn btn-sim btn-block" data-open-sim>Saldo simulado</button>
+          </div>
+          <div class="glass panel">
+            <div class="panel-head"><h2>Quando o dinheiro libera</h2></div>
+            <div id="releases" class="releases"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== CONTAS ========== -->
+    <section class="tab-page" data-page="contas">
+      <div class="grid-2">
+        <div class="glass panel">
+          <div class="panel-head"><h2>Contas fixas mensais</h2><button class="btn btn-small" data-new="fixed">+ Fixa</button></div>
+          <div id="fixedList" class="rule-list"></div>
+        </div>
+        <div class="glass panel">
+          <div class="panel-head"><h2>Parcelamentos</h2><button class="btn btn-small" data-new="installment">+ Parcelado</button></div>
+          <div id="instList" class="rule-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span id="backupInfo"></span>
+      <div class="footer-actions">
+        <button class="btn btn-ghost" id="exportBtn">Exportar backup</button>
+        <button class="btn btn-ghost" id="importBtn">Restaurar backup</button>
+        <button class="btn btn-danger-ghost" id="resetBtn">Apagar tudo</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+      <a class="footer-link" href="privacidade.html" target="_blank" rel="noopener">Privacidade e segurança</a>
+    </footer>
+  </div>
+
+  <!-- ========== diálogo: lançamento / conta fixa / parcelado ========== -->
+  <dialog id="entryDialog" class="dialog">
+    <form id="entryForm" method="dialog" novalidate>
+      <h3 id="entryTitle">Novo lançamento</h3>
+
+      <div class="segmented" id="typeSeg" role="radiogroup" aria-label="Tipo">
+        <button type="button" data-value="entry">Avulso</button>
+        <button type="button" data-value="fixed">Fixo mensal</button>
+        <button type="button" data-value="installment">Parcelado</button>
+      </div>
+
+      <div class="segmented segmented-kind" id="kindSeg" role="radiogroup" aria-label="Entrada ou saída">
+        <button type="button" data-value="out">Saída</button>
+        <button type="button" data-value="in">Entrada</button>
+      </div>
+
+      <label class="field">
+        <span>Descrição</span>
+        <input id="fName" maxlength="80" autocomplete="off" placeholder="Ex.: Aluguel, Corrida Uber, Mercado">
+      </label>
+
+      <div class="row">
+        <label class="field">
+          <span id="fAmountLabel">Valor</span>
+          <input id="fAmount" inputmode="decimal" autocomplete="off" placeholder="0,00">
+        </label>
+        <label class="field">
+          <span>Categoria</span>
+          <select id="fCategory"></select>
+        </label>
+      </div>
+
+      <div class="row" data-show="entry">
+        <label class="field"><span>Data</span><input id="fDate" type="date"></label>
+      </div>
+
+      <div class="row" data-show="fixed installment">
+        <label class="field"><span>Dia do vencimento</span><input id="fDay" type="number" min="1" max="31"></label>
+        <label class="field" data-show="fixed"><span>Começa em</span><input id="fStart" type="month"></label>
+        <label class="field" data-show="fixed"><span>Termina em <em>(opcional)</em></span><input id="fEnd" type="month"></label>
+      </div>
+
+      <div class="row" data-show="installment">
+        <label class="field"><span>Nº de parcelas</span><input id="fCount" type="number" min="1" max="360"></label>
+        <label class="field"><span>A parcela nº</span><input id="fCurrent" type="number" min="1" max="360"></label>
+        <label class="field"><span>cai no mês</span><input id="fRef" type="month"></label>
+      </div>
+
+      <label class="field" id="scopeField" hidden>
+        <span>Aplicar mudança</span>
+        <select id="fScope"></select>
+      </label>
+
+      <p class="preview" id="entryPreview"></p>
+      <p class="form-error" id="entryError" role="alert"></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-danger-ghost" id="entryDelete">Excluir</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ========== diálogo: só este mês ========== -->
+  <dialog id="occDialog" class="dialog dialog-small">
+    <form id="occForm" method="dialog" novalidate>
+      <h3 id="occTitle"></h3>
+      <p class="muted" id="occInfo"></p>
+      <label class="field">
+        <span>Valor só neste mês</span>
+        <input id="occAmount" inputmode="decimal" autocomplete="off">
+      </label>
+      <p class="form-error" id="occError" role="alert"></p>
+      <div class="dialog-actions wrap">
+        <button type="button" class="btn btn-ghost" id="occSkip"></button>
+        <button type="button" class="btn btn-ghost" id="occReset">Voltar ao valor padrão</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ========== diálogo: saldo inicial ========== -->
+  <dialog id="openingDialog" class="dialog dialog-small">
+    <form id="openingForm" method="dialog" novalidate>
+      <h3>Saldo inicial</h3>
+      <p class="muted">Quanto tinha na conta <strong>na manhã</strong> deste dia, antes de qualquer movimentação. Tudo antes dessa data fica fora do saldo.</p>
+      <div class="row">
+        <label class="field"><span>Data</span><input id="opDate" type="date"></label>
+        <label class="field"><span>Saldo (pode ser negativo)</span><input id="opAmount" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+      </div>
+      <p class="form-error" id="opError" role="alert"></p>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ========== diálogo: saldo simulado ========== -->
+  <dialog id="simDialog" class="dialog dialog-small">
+    <form id="simForm" method="dialog" novalidate>
+      <h3>Saldo simulado</h3>
+      <p class="muted">Quanto você espera de <strong>lucro por mês</strong> (o que sobra: Uber já tirando combustível, por exemplo). O valor entra dividido por dia, de hoje em diante. É só simulação: não vira lançamento e não vai para o backup.</p>
+      <label class="field">
+        <span>Lucro mensal</span>
+        <input id="simAmount" inputmode="decimal" autocomplete="off" placeholder="0,00">
+      </label>
+      <div id="simResult" class="sim-result"></div>
+      <p class="form-error" id="simError" role="alert"></p>
+      <div class="dialog-actions wrap">
+        <button type="button" class="btn btn-danger-ghost" id="simOff">Desligar simulação</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary">Simular</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ========== diálogo: minha conta ========== -->
+  <dialog id="accountDialog" class="dialog dialog-small">
+    <form method="dialog" novalidate>
+      <div class="account-head">
+        <span class="avatar avatar-lg" id="accAvatar">?</span>
+        <div><h3 id="accTitle"></h3><p class="muted" id="accSub"></p></div>
+      </div>
+      <p class="sync-line" id="accSync"></p>
+      <div class="account-actions" id="accActions"></div>
+      <div class="dialog-actions"><span class="spacer"></span><button type="button" class="btn btn-ghost" data-close>Fechar</button></div>
+    </form>
+  </dialog>
+
+  <!-- ========== diálogo: confirmar com senha (trocar senha / excluir conta) ========== -->
+  <dialog id="secureDialog" class="dialog dialog-small">
+    <form id="secureForm" method="dialog" novalidate>
+      <h3 id="secTitle"></h3>
+      <p class="muted" id="secInfo"></p>
+      <label class="field"><span>Senha atual</span><input id="secCurrent" type="password" autocomplete="current-password"></label>
+      <label class="field" id="secNewField"><span>Senha nova <em>(mínimo 10)</em></span><input id="secNew" type="password" autocomplete="new-password"></label>
+      <label class="field" id="secNew2Field"><span>Repita a senha nova</span><input id="secNew2" type="password" autocomplete="new-password"></label>
+      <label class="field" id="secTypeField"><span>Para confirmar, digite EXCLUIR</span><input id="secType" autocomplete="off"></label>
+      <p class="form-error" id="secError" role="alert"></p>
+      <div class="dialog-actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="secSubmit">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- ordem importa: cada arquivo usa os anteriores; account.js é o último e liga tudo -->
+  <script src="js/config.js"></script>
+  <script src="js/money.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/vault.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/account.js"></script>
+</body>
+</html>

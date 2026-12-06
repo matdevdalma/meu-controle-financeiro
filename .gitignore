@@ -1,0 +1,9 @@
+# dados financeiros reais nunca vão para o repositório
+meu-caixa-backup-*.json
+*.backup.json
+meu-controle-financeiro-backup-*.json
+chave-de-recuperacao-*.txt
+.firebaserc
+.firebase/
+firebase-debug.log
+*-service-account*.json

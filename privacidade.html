@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#05070d">
+  <title>Privacidade e segurança · Meu Controle Financeiro</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main class="app legal">
+    <a class="btn btn-ghost btn-small" href="index.html">← Voltar ao app</a>
+    <article class="glass panel legal-body">
+      <h1>Privacidade e segurança</h1>
+      <p class="muted">Última atualização: dezembro de 2026</p>
+
+      <h2>Resumo</h2>
+      <ul>
+        <li>Seus números financeiros são <strong>criptografados no seu aparelho</strong> antes de sair dele.</li>
+        <li>O servidor guarda só um bloco embaralhado: <strong>nem o dono do app consegue ler</strong> seus valores.</li>
+        <li>Você pode <strong>exportar</strong> e <strong>apagar</strong> tudo a qualquer momento, pelo próprio app.</li>
+        <li>Não há anúncios, rastreadores nem venda de dados.</li>
+      </ul>
+
+      <h2>O que é coletado</h2>
+      <ul>
+        <li><strong>E-mail e senha</strong>: para criar a conta e entrar. A senha é tratada pelo Firebase Authentication (Google) e nunca fica guardada em texto.</li>
+        <li><strong>Dados financeiros</strong> (saldos, contas, parcelas, lançamentos, turnos): guardados <em>criptografados</em> no Cloud Firestore (Google), região de São Paulo.</li>
+        <li><strong>Registros técnicos</strong> do provedor (como endereço IP e data de acesso), mantidos pelo Google para segurança do serviço.</li>
+      </ul>
+
+      <h2>Como a criptografia funciona</h2>
+      <p>Ao criar a conta, o navegador gera uma chave aleatória (AES-256-GCM) que tranca seus dados. Essa chave é guardada no servidor só depois de ser trancada pela sua senha (PBKDF2 com 600 mil rodadas) e, separadamente, pela sua <strong>chave de recuperação</strong>. Sem uma das duas, ninguém abre os dados.</p>
+      <p><strong>Importante:</strong> se você esquecer a senha <em>e</em> perder a chave de recuperação, os dados não podem ser recuperados por ninguém. Guarde a chave em lugar seguro.</p>
+
+      <h2>Para que os dados são usados</h2>
+      <p>Só para mostrar e sincronizar o seu controle financeiro entre os seus aparelhos. Base legal (LGPD, art. 7º, V): execução do serviço que você pediu ao criar a conta.</p>
+
+      <h2>Seus direitos (LGPD)</h2>
+      <ul>
+        <li><strong>Acesso e portabilidade</strong>: botão <em>Exportar backup</em> gera um arquivo com todos os seus dados.</li>
+        <li><strong>Correção</strong>: tudo é editável dentro do app.</li>
+        <li><strong>Exclusão</strong>: menu da conta → <em>Excluir conta</em> apaga o documento do banco e o login, na hora.</li>
+      </ul>
+
+      <h2>Neste aparelho</h2>
+      <p>Para abrir sem internet, o app guarda uma cópia <em>criptografada</em> dos dados no navegador. Com "manter conectado" ligado, a chave fica salva de forma não exportável. Em computador compartilhado, desligue essa opção e use <em>Sair</em> ao terminar: isso apaga a chave e a cópia local.</p>
+
+      <h2>Contato</h2>
+      <p>Dúvidas ou pedidos sobre seus dados: <strong>[seu e-mail de contato]</strong>.</p>
+    </article>
+  </main>
+</body>
+</html>
