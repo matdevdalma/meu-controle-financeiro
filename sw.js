@@ -4,7 +4,7 @@
  * NÃO guarda seus dados financeiros: as chamadas ao Firebase (outro domínio) passam direto.
  * Mudou algum arquivo do app? Aumente a versão abaixo para o celular baixar de novo.
  */
-const CACHE = 'meu-controle-financeiro-v3';
+const CACHE = 'meu-controle-financeiro-v4';
 const FILES = [
   './', 'index.html', 'css/style.css',
   'js/config.js', 'js/money.js', 'js/engine.js', 'js/vault.js', 'js/cloud.js',

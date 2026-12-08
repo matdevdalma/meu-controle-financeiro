@@ -7,7 +7,7 @@
  */
 window.APP_CONFIG = {
   firebase: {
-    apiKey: '',
-    projectId: '',
+    apiKey: 'AIzaSyATM_IDOzwbX7f6l7X6uAD2hKkFwe3QzgY',
+    projectId: 'controle-financeiro-e367f',
   },
 };
