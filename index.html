@@ -36,18 +36,17 @@
     </aside>
 
     <main class="auth-panel">
-      <section class="auth-screen" data-screen="welcome">
-        <h2>Bem-vindo</h2>
-        <p class="muted">Controle o seu dinheiro em qualquer aparelho, com seus dados protegidos.</p>
-        <button class="btn btn-primary btn-lg btn-block" data-go="signup">Criar conta grátis</button>
-        <button class="btn btn-ghost btn-lg btn-block" data-go="login">Já tenho conta</button>
-        <button class="link-btn auth-local" id="useLocal">Usar sem conta (dados só neste aparelho)</button>
-        <p class="form-error" role="alert"></p>
-      </section>
+      <div class="auth-stack">
+      <nav class="auth-tabs" id="authTabs" role="tablist" aria-label="Entrar ou testar">
+        <button type="button" role="tab" data-go="login">Entrar</button>
+        <button type="button" role="tab" data-go="signup">Criar conta</button>
+        <button type="button" role="tab" id="openDemo">Simulador</button>
+      </nav>
 
       <form class="auth-screen" data-screen="login" novalidate>
         <h2>Entrar</h2>
-        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+        <p class="muted">Seus dados salvos na conta, no computador e no celular.</p>
+        <label class="field"><span>Login</span><input name="user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
         <label class="field"><span>Senha</span><input name="password" type="password" autocomplete="current-password" required></label>
         <label class="check-line"><input type="checkbox" name="remember" checked> Manter conectado neste aparelho</label>
         <p class="form-error" role="alert"></p>
@@ -57,24 +56,16 @@
 
       <form class="auth-screen" data-screen="signup" novalidate>
         <h2>Criar conta</h2>
-        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
-        <label class="field"><span>Senha <em>(mínimo 10 caracteres)</em></span><input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+        <label class="field"><span>Login <em>(letras, números, ponto ou traço)</em></span><input name="user" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" minlength="3" maxlength="30" required></label>
+        <label class="field"><span>Senha <em>(mínimo 8 caracteres)</em></span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
         <div class="strength" aria-live="polite"><span class="strength-bar"><i></i></span><small class="strength-text"></small></div>
         <label class="field"><span>Repita a senha</span><input name="password2" type="password" autocomplete="new-password" required></label>
+        <label class="check-line"><input type="checkbox" name="remember" checked> Manter conectado neste aparelho</label>
         <label class="check-line"><input type="checkbox" name="terms"> Li e aceito a <a href="privacidade.html" target="_blank" rel="noopener">política de privacidade</a></label>
         <p class="form-error" role="alert"></p>
         <button type="submit" class="btn btn-primary btn-lg btn-block">Criar conta</button>
         <div class="auth-links"><button type="button" class="link-btn" data-go="login">Já tenho conta</button></div>
       </form>
-
-      <section class="auth-screen" data-screen="verify">
-        <div class="auth-icon">✉️</div>
-        <h2>Confirme seu e-mail</h2>
-        <p class="muted">Enviamos um link para <strong data-fill="email"></strong>. Abra (olhe também o spam), clique no link e volte aqui.</p>
-        <p class="form-error" role="alert"></p>
-        <button class="btn btn-primary btn-lg btn-block" id="verifiedBtn">Já confirmei</button>
-        <div class="auth-links"><button class="link-btn" id="resendBtn">Reenviar e-mail</button><button class="link-btn" data-action="signout">Sair</button></div>
-      </section>
 
       <section class="auth-screen" data-screen="recovery-show">
         <div class="auth-icon">🔑</div>
@@ -93,7 +84,7 @@
       <form class="auth-screen" data-screen="unlock" novalidate>
         <div class="auth-icon">🔐</div>
         <h2>Desbloquear</h2>
-        <p class="muted">Olá, <strong data-fill="email"></strong>. Digite sua senha para abrir seus dados.</p>
+        <p class="muted">Olá, <strong data-fill="user"></strong>. Digite sua senha para abrir seus dados.</p>
         <label class="field"><span>Senha</span><input name="password" type="password" autocomplete="current-password" required></label>
         <label class="check-line"><input type="checkbox" name="remember" checked> Lembrar neste aparelho</label>
         <p class="form-error" role="alert"></p>
@@ -111,21 +102,20 @@
         <div class="auth-links"><button type="button" class="link-btn" data-action="signout">Sair</button></div>
       </form>
 
-      <form class="auth-screen" data-screen="forgot" novalidate>
+      <section class="auth-screen" data-screen="forgot">
+        <div class="auth-icon">🔑</div>
         <h2>Esqueci a senha</h2>
-        <p class="muted">Enviaremos um link para criar uma senha nova. Depois, entre com ela e tenha sua <strong>chave de recuperação</strong> em mãos: os dados só abrem com ela.</p>
-        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+        <p class="muted">A conta é só login e senha, sem e-mail: não existe link de redefinição. Peça ao administrador do app para criar uma senha nova para o seu login. Ao entrar com ela, o app pede a <strong>chave de recuperação</strong> que você guardou no cadastro, e seus dados voltam.</p>
         <p class="form-error" role="alert"></p>
-        <p class="form-ok" role="status"></p>
-        <button type="submit" class="btn btn-primary btn-lg btn-block">Enviar link</button>
         <div class="auth-links"><button type="button" class="link-btn" data-go="login">Voltar</button></div>
-      </form>
+      </section>
 
       <section class="auth-screen" data-screen="loading">
         <div class="lock-spin" aria-hidden="true"></div>
         <h2 data-fill="loading">Abrindo seus dados…</h2>
         <p class="muted">Descriptografando no seu aparelho.</p>
       </section>
+      </div>
     </main>
   </div>
 

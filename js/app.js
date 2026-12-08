@@ -410,7 +410,13 @@ window.startApp = function startApp(ctx) {
       : h('button', { class: `btn btn-sim ${simOn() ? 'is-on' : ''}`, onclick: openSim }, 'Saldo simulado');
     const addBtn = h('button', { class: `btn ${data.opening || data.example ? 'btn-primary' : 'btn-ghost'}`, onclick: () => openNew('entry') }, '+ Lançamento');
     let text, buttons, cls;
-    if (data.example) {
+    if (ctx.mode === 'demo') {
+      cls = 'is-alert';
+      text = [h('strong', null, '🧪 Simulador: o app com dados inventados.'),
+        h('p', { class: 'muted' }, 'Mexa à vontade: nada é salvo. Crie sua conta para guardar os seus dados de verdade.')];
+      buttons = [h('button', { class: 'btn btn-primary', onclick: () => ctx.leaveDemo('signup') }, 'Criar conta'),
+        h('button', { class: 'btn btn-ghost', onclick: () => ctx.leaveDemo('login') }, 'Entrar'), simBtn];
+    } else if (data.example) {
       cls = 'is-alert';
       text = [h('strong', null, 'Você está vendo dados de exemplo.'),
         h('p', { class: 'muted' }, 'Nada disso é real. Quando quiser começar de verdade, apague o exemplo.')];
@@ -760,6 +766,11 @@ window.startApp = function startApp(ctx) {
     const last = Storage.lastBackup();
     const el = $('#backupInfo');
     const hasData = data.rules.length || data.entries.length || data.opening;
+    if (ctx.mode === 'demo') {
+      el.textContent = 'Simulador: nada é salvo.';
+      el.className = 'muted';
+      return;
+    }
     if (ctx.mode === 'cloud') {
       el.textContent = 'Salvo na nuvem com criptografia ponta a ponta.' + (last ? ` Último backup em arquivo: ${dateShort(last)}.` : '');
       el.className = 'muted';
@@ -1231,6 +1242,7 @@ window.startApp = function startApp(ctx) {
 
     data = Engine.normalize(d); // garante que o exemplo também passa na validação
     ensureGuardar();
+    if (ctx.mode === 'demo') return; // o simulador abre direto no exemplo, sem aviso
     commit('Exemplo carregado. Nada disso é real.');
   }
 
@@ -1456,7 +1468,8 @@ window.startApp = function startApp(ctx) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* sem offline, o app funciona igual */ });
   }
 
-  if (ensureGuardar()) ctx.save(data); // quem já usava o modo Uber ganha o "Guardar" do fim do mês
+  if (ctx.mode === 'demo') loadExample(); // simulador já abre com o exemplo
+  else if (ensureGuardar()) ctx.save(data); // quem já usava o modo Uber ganha o "Guardar" do fim do mês
   history.replaceState(null, '', '#' + tab);
   resetShift();
   render();

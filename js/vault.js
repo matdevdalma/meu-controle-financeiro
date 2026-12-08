@@ -16,6 +16,7 @@ const Vault = (() => {
   const subtle = globalThis.crypto.subtle;
   const te = new TextEncoder();
   const td = new TextDecoder();
+  const MIN_PASSWORD = 8;
   const PASSWORD_ITER = 600000; // recomendação OWASP para PBKDF2-SHA256
   const RECOVERY_ITER = 100000; // a chave de recuperação já é aleatória (160 bits), precisa de menos
   const AAD_KEY = 'mcf:chave-de-dados:v1';
@@ -119,13 +120,14 @@ const Vault = (() => {
   }
 
   /** força da senha, de 0 a 4, para a barrinha do cadastro */
-  function passwordScore(pw, email = '') {
+  function passwordScore(pw, user = '') {
     if (!pw) return 0;
     const lower = pw.toLowerCase();
-    if (email && lower.includes(email.split('@')[0].toLowerCase())) return 0;
+    const name = String(user).split('@')[0].toLowerCase();
+    if (name.length >= 3 && lower.includes(name)) return 0;
     if (/^(.)\1+$/.test(pw) || /^(123|abc|qwe|senha|password)/i.test(pw)) return 0;
     let score = 0;
-    if (pw.length >= 10) score++;
+    if (pw.length >= MIN_PASSWORD) score++;
     if (pw.length >= 14) score++;
     const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((r) => r.test(pw)).length;
     if (kinds >= 2) score++;
@@ -134,7 +136,7 @@ const Vault = (() => {
   }
 
   return {
-    PASSWORD_ITER, create, unlock, unlockWithRecovery, rewrapPassword, encrypt, decrypt,
+    MIN_PASSWORD, PASSWORD_ITER, create, unlock, unlockWithRecovery, rewrapPassword, encrypt, decrypt,
     importDataKey, newRecoveryCode, normalizeRecovery, passwordScore,
   };
 })();

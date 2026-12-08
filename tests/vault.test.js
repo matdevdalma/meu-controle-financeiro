@@ -68,3 +68,9 @@ test('iterações reais da senha (OWASP)', async () => {
   assert.equal(record.password.iter, 600000);
   assert.ok(Date.now() - t < 10000, 'criar o cofre deve levar poucos segundos');
 });
+
+test('senha mínima de 8 caracteres aceita senha curta mas variada', () => {
+  assert.equal(Vault.MIN_PASSWORD, 8);
+  assert.ok(Vault.passwordScore('Ab1!xyzw', 'mdalmacio') >= 2);
+  assert.equal(Vault.passwordScore('joaosilva1!', 'joaosilva'), 0); // não pode conter o login
+});

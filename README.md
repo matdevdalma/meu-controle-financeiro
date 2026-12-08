@@ -4,12 +4,17 @@ Controle financeiro pessoal em linha do tempo: calendário com saldo de cada dia
 
 HTML, CSS e JavaScript puros, sem framework. Funciona de dois jeitos:
 
-- **Modo local**: sem conta, dados só neste navegador (é o padrão enquanto o `js/config.js` estiver vazio).
-- **Online com conta**: cadastro com e-mail e senha no Firebase, dados **criptografados de ponta a ponta** e sincronizados entre aparelhos. Passo a passo em [SETUP-FIREBASE.md](SETUP-FIREBASE.md).
+A primeira tela é a página de login, com três abas:
+
+- **Entrar**: login e senha, com "Manter conectado neste aparelho".
+- **Criar conta**: só login (sem e-mail) e senha de no mínimo 8 caracteres. Depois de criar, o app já salva os dados da pessoa na conta, **criptografados de ponta a ponta** e sincronizados entre computador e celular.
+- **Simulador**: o app completo com dados inventados, para conhecer. Nada é salvo.
+
+O login usa o Firebase (passo a passo em [SETUP-FIREBASE.md](SETUP-FIREBASE.md)). Enquanto o `js/config.js` estiver vazio, só o Simulador funciona.
 
 ## Como usar
 
-1. Abra o `index.html` no navegador (modo local) ou o endereço publicado (online).
+1. Abra o endereço publicado, crie sua conta (ou entre) e, se quiser só ver, use o Simulador.
 2. Clique em **Saldo inicial** e informe quanto tinha na conta na manhã de um dia (ex.: hoje).
 3. Cadastre as **contas fixas** (aluguel, internet...) e os **parcelamentos** (informe "parcela nº X cai no mês Y" que o app calcula o resto).
 4. Lance os avulsos do dia a dia. Os lançamentos de hoje para trás entram como pagos.
@@ -47,8 +52,9 @@ Atalhos: `N` novo lançamento · `Alt + ←/→` muda o mês.
 
 - Uma chave aleatória **AES-256-GCM** criada no navegador tranca os dados. O servidor recebe só o bloco já criptografado.
 - Essa chave é guardada trancada pela **senha** (PBKDF2-SHA256, 600 mil rodadas) e pela **chave de recuperação** (mostrada uma vez no cadastro).
-- Esqueceu a senha? Redefina pelo e-mail e use a chave de recuperação para reabrir os dados. **Sem senha e sem chave de recuperação, ninguém recupera os dados**, nem o dono do app.
-- Regras do banco (`firestore.rules`): cada um só lê/grava o próprio documento, e só com e-mail confirmado.
+- Conta sem e-mail: o login vira um endereço interno (`login@usuarios.mcf.app`) que nunca recebe mensagem, só para o Firebase aceitar.
+- Esqueceu a senha? Não há link por e-mail: o administrador define uma senha nova no Firebase e, ao entrar, a chave de recuperação reabre os dados. **Sem senha e sem chave de recuperação, ninguém recupera os dados**, nem o dono do app.
+- Regras do banco (`firestore.rules`): cada um só lê/grava o próprio documento.
 - Cabeçalhos de segurança (CSP sem scripts externos, anti-iframe, HTTPS) no `firebase.json`.
 - Limite honesto: num app web, você confia no código que o site entrega. Por isso o deploy deve sair só deste repositório revisado.
 

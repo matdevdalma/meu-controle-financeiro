@@ -1,14 +1,15 @@
 'use strict';
 /*
- * Liga tudo: decide entre modo local e conta online, cuida das telas de entrada
- * e da sincronização criptografada com o Firebase.
+ * Liga tudo: página de login (Entrar / Criar conta / Simulador), a conta online
+ * e a sincronização criptografada com o Firebase.
+ * Simulador = o app com dados inventados, só na memória: nada é salvo.
  *
  * Regra de ouro: os dados financeiros só existem ABERTOS na memória deste aparelho.
  * No servidor e no cache local eles ficam sempre criptografados (vault.js).
  */
 (() => {
   const $ = (s) => document.querySelector(s);
-  const MODE_KEY = 'mcf-modo';
+  const GOTO_KEY = 'mcf-ir-para'; // tela de entrada a abrir depois de recarregar (sair do simulador)
   const CACHE_PREFIX = 'mcf-cache-';
   const auth = $('#auth');
   const appEl = $('#app');
@@ -18,7 +19,7 @@
   let setup = null;    // cofre recém-criado esperando a pessoa guardar a chave
 
   // estado da sincronização
-  const S = { mode: 'local', uid: null, email: null, key: null, record: null, updateTime: null,
+  const S = { mode: 'demo', uid: null, user: null, key: null, record: null, updateTime: null,
     latest: null, version: 0, savedVersion: 0, pushing: false, again: false, timer: null, status: 'saved' };
 
   // ---------- chave guardada no aparelho (IndexedDB, não extraível) ----------
@@ -52,6 +53,10 @@
     for (const sc of auth.querySelectorAll('[data-screen]')) sc.hidden = sc.dataset.screen !== name;
     for (const [k, v] of Object.entries(fills)) for (const el of auth.querySelectorAll(`[data-fill="${k}"]`)) el.textContent = v;
     for (const el of auth.querySelectorAll('.form-error, .form-ok')) el.textContent = '';
+    // abas Entrar / Criar conta / Simulador: só nas telas de entrada
+    const tabs = $('#authTabs');
+    tabs.hidden = !['login', 'signup', 'forgot'].includes(name);
+    for (const b of tabs.querySelectorAll('[data-go]')) b.setAttribute('aria-selected', String(b.dataset.go === name));
     const screen = auth.querySelector(`[data-screen="${name}"]`);
     const first = screen.querySelector('input:not([type=checkbox])');
     if (first) setTimeout(() => first.focus(), 50);
@@ -78,23 +83,34 @@
   function enterApp(data, save) {
     auth.hidden = true;
     appEl.hidden = false;
-    app = window.startApp({ data, save, mode: S.mode });
+    app = window.startApp({ data, save, mode: S.mode, leaveDemo });
     renderAvatar();
   }
 
   // ---------- início ----------
   async function boot() {
-    if (!Cloud.enabled() || localStorage.getItem(MODE_KEY) === 'local') return startLocal();
-    const sess = Cloud.session;
-    if (!sess) return show('welcome');
+    const go = sessionStorage.getItem(GOTO_KEY);
+    sessionStorage.removeItem(GOTO_KEY);
+    const sess = Cloud.enabled() && Cloud.session;
+    if (!sess) {
+      show(go === 'signup' ? 'signup' : 'login');
+      if (!Cloud.enabled()) fail(go === 'signup' ? 'signup' : 'login', 'Login ainda não configurado neste site (veja SETUP-FIREBASE.md). Use o Simulador.');
+      return;
+    }
     const key = await KeyStore.get(sess.uid);
-    if (key) return openCloud(key, null).catch((e) => { show('unlock', { email: sess.email }); fail('unlock', e); });
-    show('unlock', { email: sess.email });
+    if (key) return openCloud(key, null).catch((e) => { show('unlock', { user: Cloud.user }); fail('unlock', e); });
+    show('unlock', { user: Cloud.user });
   }
 
-  function startLocal() {
-    S.mode = 'local';
-    enterApp(Storage.load(), (d) => Storage.save(d));
+  /** Simulador: o app de verdade, com dados de exemplo, sem salvar nada */
+  function startDemo() {
+    S.mode = 'demo';
+    enterApp(Engine.emptyData(), () => true);
+  }
+  /** sair do simulador: recarrega (o app liga eventos uma vez só) e abre a tela pedida */
+  function leaveDemo(screen = 'login') {
+    sessionStorage.setItem(GOTO_KEY, screen);
+    location.replace(location.pathname);
   }
 
   // ---------- cache criptografado (abrir offline e não perder o que não subiu) ----------
@@ -111,7 +127,7 @@
     show('loading', { loading: 'Abrindo seus dados…' });
     S.mode = 'cloud';
     S.uid = Cloud.session.uid;
-    S.email = Cloud.session.email;
+    S.user = Cloud.user;
     S.key = key;
     const cache = readCache();
     let remote = doc;
@@ -221,7 +237,7 @@
     saving: 'Salvando…',
     offline: 'Sem internet. Salvo neste aparelho; envia quando voltar a conexão.',
     error: 'Erro ao salvar.',
-    local: 'Modo local: dados só neste navegador.',
+    demo: 'Simulador: nada é salvo.',
   };
   function setSync(status, detail) {
     S.status = status;
@@ -234,12 +250,12 @@
 
   function renderAvatar() {
     const av = $('#avatar');
-    if (S.mode === 'cloud') { av.textContent = (S.email || '?')[0].toUpperCase(); setSync(S.status, S.detail); }
-    else { av.textContent = '💾'; setSync('local'); }
+    if (S.mode === 'cloud') { av.textContent = (S.user || '?')[0].toUpperCase(); setSync(S.status, S.detail); }
+    else { av.textContent = '🧪'; setSync('demo'); }
   }
 
   // ---------- fluxo de login ----------
-  /** depois que o Firebase aceitou e-mail/senha e o e-mail está confirmado */
+  /** depois que o Firebase aceitou login e senha */
   async function afterAuth(password, remember) {
     show('loading', { loading: 'Abrindo seus dados…' });
     const doc = await Cloud.getDoc();
@@ -265,7 +281,6 @@
   }
 
   const formData = (name) => Object.fromEntries(new FormData(screenEl(name)));
-  const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 
   // navegação entre telas
   auth.addEventListener('click', (e) => {
@@ -274,23 +289,18 @@
     if (e.target.closest('[data-action="signout"]')) { e.preventDefault(); signOut(); }
   });
 
-  $('#useLocal').addEventListener('click', () => {
-    localStorage.setItem(MODE_KEY, 'local');
-    startLocal();
-  });
+  $('#openDemo').addEventListener('click', startDemo);
 
   screenEl('login').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = formData('login');
     const remember = Boolean(f.remember);
-    if (!validEmail(f.email)) return fail('login', 'Digite um e-mail válido.');
+    const user = Cloud.normalizeUser(f.user);
+    if (!user) return fail('login', 'Digite seu login.');
     if (!f.password) return fail('login', 'Digite a senha.');
+    if (!Cloud.enabled()) return fail('login', 'Login ainda não configurado neste site. Use o Simulador.');
     busy('login', async () => {
-      await Cloud.signIn(f.email.trim(), f.password, remember);
-      if (!(await Cloud.isVerified())) {
-        pending = { password: f.password, remember };
-        return show('verify', { email: f.email.trim() });
-      }
+      await Cloud.signIn(user, f.password, remember);
       await afterAuth(f.password, remember);
     });
   });
@@ -298,39 +308,30 @@
   // força da senha no cadastro
   screenEl('signup').addEventListener('input', () => {
     const f = formData('signup');
-    const score = Vault.passwordScore(f.password, f.email);
+    const score = Vault.passwordScore(f.password, f.user);
     const box = screenEl('signup').querySelector('.strength');
     box.dataset.score = f.password ? score : '';
     box.querySelector('.strength-text').textContent = f.password
-      ? ['Muito fraca', 'Fraca', 'Razoável', 'Boa', 'Forte'][score] + (f.password.length < 10 ? ' · mínimo 10 caracteres' : '')
+      ? ['Muito fraca', 'Fraca', 'Razoável', 'Boa', 'Forte'][score] + (f.password.length < Vault.MIN_PASSWORD ? ` · mínimo ${Vault.MIN_PASSWORD} caracteres` : '')
       : '';
   });
 
   screenEl('signup').addEventListener('submit', (e) => {
     e.preventDefault();
     const f = formData('signup');
-    const email = (f.email || '').trim();
-    if (!validEmail(email)) return fail('signup', 'Digite um e-mail válido.');
-    if ((f.password || '').length < 10) return fail('signup', 'A senha precisa de pelo menos 10 caracteres.');
-    if (Vault.passwordScore(f.password, email) < 2) return fail('signup', 'Senha fraca. Misture letras, números e símbolos, ou use uma frase longa.');
+    const user = Cloud.normalizeUser(f.user);
+    if (!Cloud.validUser(user)) return fail('signup', 'Login de 3 a 30 caracteres: letras, números, ponto, traço ou _, sem espaço.');
+    if ((f.password || '').length < Vault.MIN_PASSWORD) return fail('signup', `A senha precisa de pelo menos ${Vault.MIN_PASSWORD} caracteres.`);
+    if (Vault.passwordScore(f.password, user) < 2) return fail('signup', 'Senha fraca. Misture letras, números e símbolos, ou use uma frase longa.');
     if (f.password !== f.password2) return fail('signup', 'As senhas não são iguais.');
     if (!f.terms) return fail('signup', 'Aceite a política de privacidade para continuar.');
+    if (!Cloud.enabled()) return fail('signup', 'Login ainda não configurado neste site. Use o Simulador.');
+    const remember = Boolean(f.remember);
     busy('signup', async () => {
-      await Cloud.signUp(email, f.password, true);
-      pending = { password: f.password, remember: true };
-      show('verify', { email });
+      await Cloud.signUp(user, f.password, remember);
+      await afterAuth(f.password, remember);
     });
   });
-
-  $('#verifiedBtn').addEventListener('click', () => busy('verify', async () => {
-    if (!(await Cloud.isVerified())) throw new Error('Ainda não aparece como confirmado. Clique no link do e-mail e tente de novo.');
-    if (pending?.password) await afterAuth(pending.password, pending.remember);
-    else show('login');
-  }));
-  $('#resendBtn').addEventListener('click', () => busy('verify', async () => {
-    await Cloud.sendVerification();
-    fail('verify', 'E-mail reenviado. Confira também a caixa de spam.');
-  }));
 
   // chave de recuperação
   $('#recoverySaved').addEventListener('change', (e) => { $('#recoveryDone').disabled = !e.target.checked; });
@@ -339,7 +340,7 @@
     catch { fail('recovery-show', 'Não deu para copiar. Selecione o texto e copie manualmente.'); }
   });
   $('#downloadRecovery').addEventListener('click', () => {
-    const text = `Meu Controle Financeiro - chave de recuperação\nConta: ${Cloud.session?.email}\n\n${setup.v.recoveryCode}\n\n` +
+    const text = `Meu Controle Financeiro - chave de recuperação\nLogin: ${Cloud.user}\n\n${setup.v.recoveryCode}\n\n` +
       'Guarde em lugar seguro, fora do celular. Sem ela e sem a senha, os dados não podem ser recuperados.\n';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
@@ -359,7 +360,6 @@
     const updateTime = await Cloud.putDoc({ vault: v.record, data: box }, null);
     if (moved) Storage.clearLocal(); // a cópia aberta sai do aparelho; agora só existe criptografada
     if (remember) await KeyStore.set(uid, v.key);
-    localStorage.removeItem(MODE_KEY);
     setup = null;
     await openCloud(v.key, { vault: v.record, data: box, updateTime });
   }));
@@ -389,7 +389,7 @@
         return openCloud(opened.key, doc);
       }
       // não abriu: senha errada ou senha trocada por "esqueci a senha"? o Firebase diz qual
-      await Cloud.signIn(Cloud.session.email, f.password, remember); // lança "E-mail ou senha incorretos" se errada
+      await Cloud.signIn(Cloud.user, f.password, remember); // lança "Login ou senha incorretos" se errada
       pending = { password: f.password, remember, doc };
       show('recover');
     });
@@ -399,7 +399,7 @@
     e.preventDefault();
     const { code } = formData('recover');
     busy('recover', async () => {
-      if (!pending?.doc) throw new Error('Entre de novo com seu e-mail e senha.');
+      if (!pending?.doc) throw new Error('Entre de novo com seu login e senha.');
       const opened = await Vault.unlockWithRecovery(pending.doc.vault, code);
       if (!opened) throw new Error('Chave de recuperação incorreta. Confira letra por letra.');
       const record = await Vault.rewrapPassword(pending.doc.vault, opened.raw, pending.password);
@@ -408,17 +408,6 @@
       const doc = { ...pending.doc, vault: record, updateTime };
       pending = null;
       await openCloud(opened.key, doc);
-    });
-  });
-
-  screenEl('forgot').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const { email } = formData('forgot');
-    if (!validEmail((email || '').trim())) return fail('forgot', 'Digite um e-mail válido.');
-    busy('forgot', async () => {
-      try { await Cloud.sendPasswordReset(email.trim()); } catch (err) { if (err.offline) throw err; }
-      // mesma resposta exista ou não a conta: não revela quem tem cadastro
-      screenEl('forgot').querySelector('.form-ok').textContent = 'Se existir uma conta com esse e-mail, enviamos o link. Confira também o spam.';
     });
   });
 
@@ -431,7 +420,6 @@
       localStorage.removeItem(CACHE_PREFIX + uid);
     }
     Cloud.signOut();
-    localStorage.removeItem(MODE_KEY);
     location.replace(location.pathname);
   }
 
@@ -449,9 +437,9 @@
   $('#accountBtn').addEventListener('click', () => {
     const actions = [];
     if (S.mode === 'cloud') {
-      $('#accAvatar').textContent = (S.email || '?')[0].toUpperCase();
-      $('#accTitle').textContent = S.email;
-      $('#accSub').textContent = 'Conta com criptografia ponta a ponta';
+      $('#accAvatar').textContent = (S.user || '?')[0].toUpperCase();
+      $('#accTitle').textContent = S.user;
+      $('#accSub').textContent = 'Seus dados salvos na conta, com criptografia ponta a ponta';
       if (S.status === 'error' && /Sessão/.test(S.detail)) {
         actions.push(btn('Entrar de novo', 'btn-primary', () => { Cloud.signOut(); accDlg.close(); show('login'); }));
       }
@@ -459,20 +447,11 @@
       actions.push(btn('Sair', 'btn-ghost', signOut));
       actions.push(btn('Excluir conta e dados', 'btn-danger-ghost', () => { accDlg.close(); openSecure('delete'); }));
     } else {
-      $('#accAvatar').textContent = '💾';
-      $('#accTitle').textContent = 'Modo local';
-      $('#accSub').textContent = 'Sem conta: os dados ficam só neste navegador.';
-      if (Cloud.enabled()) {
-        actions.push(btn('Criar conta ou entrar (leva seus dados)', 'btn-primary', () => {
-          localStorage.removeItem(MODE_KEY);
-          location.replace(location.pathname);
-        }));
-      } else {
-        const p = document.createElement('p');
-        p.className = 'muted small';
-        p.textContent = 'Login online ainda não configurado neste site (veja SETUP-FIREBASE.md).';
-        actions.push(p);
-      }
+      $('#accAvatar').textContent = '🧪';
+      $('#accTitle').textContent = 'Simulador';
+      $('#accSub').textContent = 'Dados inventados para conhecer o app. Nada é salvo.';
+      actions.push(btn('Criar minha conta', 'btn-primary', () => leaveDemo('signup')));
+      actions.push(btn('Entrar', 'btn-ghost', () => leaveDemo('login')));
     }
     $('#accActions').replaceChildren(...actions);
     setSync(S.status, S.detail);
@@ -509,12 +488,12 @@
     try {
       if (secMode === 'change') {
         const next = $('#secNew').value;
-        if (next.length < 10) return err('A senha nova precisa de pelo menos 10 caracteres.');
-        if (Vault.passwordScore(next, S.email) < 2) return err('Senha nova fraca.');
+        if (next.length < Vault.MIN_PASSWORD) return err(`A senha nova precisa de pelo menos ${Vault.MIN_PASSWORD} caracteres.`);
+        if (Vault.passwordScore(next, S.user) < 2) return err('Senha nova fraca.');
         if (next !== $('#secNew2').value) return err('As senhas novas não são iguais.');
         const opened = await Vault.unlock(S.record, current);
         if (!opened) return err('Senha atual incorreta.');
-        await Cloud.signIn(S.email, current); // login recente: o Firebase exige para trocar senha
+        await Cloud.signIn(S.user, current); // login recente: o Firebase exige para trocar senha
         const record = await Vault.rewrapPassword(S.record, opened.raw, next);
         // primeiro o cofre (com a senha nova), depois o login; se o 2º falhar, a chave de recuperação resolve
         const box = await Vault.encrypt(S.key, S.latest, S.uid);
@@ -530,7 +509,7 @@
         if ($('#secType').value.trim().toUpperCase() !== 'EXCLUIR') return err('Digite EXCLUIR para confirmar.');
         const opened = await Vault.unlock(S.record, current);
         if (!opened) return err('Senha incorreta.');
-        await Cloud.signIn(S.email, current);
+        await Cloud.signIn(S.user, current);
         await Cloud.deleteDoc();
         await Cloud.deleteAccount();
         await KeyStore.del(S.uid);
@@ -546,5 +525,5 @@
     }
   });
 
-  boot().catch((e) => { show('welcome'); fail('welcome', e); });
+  boot().catch((e) => { show('login'); fail('login', e); });
 })();

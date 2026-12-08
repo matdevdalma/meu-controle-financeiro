@@ -10,15 +10,15 @@ Tudo no plano gratuito (Spark). Tempo: uns 20 minutos.
 1. Acesse <https://console.firebase.google.com> e clique em **Adicionar projeto**.
 2. Dê um nome (ex.: `meu-controle-financeiro`). Pode desligar o Google Analytics.
 
-## 2. Ligar o login por e-mail e senha
+## 2. Ligar o login (login + senha)
 
 1. Menu **Build → Authentication → Começar**.
 2. Aba **Sign-in method → E-mail/senha → Ativar** (deixe "link de e-mail" desligado) → Salvar.
+   O app não pede e-mail: o login vira um endereço interno `login@usuarios.mcf.app`, só para o Firebase aceitar.
 3. Aba **Settings**:
    - **User actions → Email enumeration protection**: ligado (impede descobrir quais e-mails têm conta).
-   - **Password policy**: exigir no mínimo 10 caracteres (o app já pede isso; assim o servidor também exige).
+   - **Password policy**: exigir no mínimo 8 caracteres (o app já pede isso; assim o servidor também exige).
    - **Authorized domains**: depois do deploy, confirme que o seu domínio `.web.app` está na lista.
-4. Aba **Templates**: mude o idioma para **Português (Brasil)** nos e-mails de verificação e de redefinição de senha.
 
 ## 3. Criar o banco (Firestore)
 
@@ -56,7 +56,7 @@ firebase deploy
 
 O deploy envia:
 
-- **firestore.rules**: cada pessoa só lê e grava o próprio documento, e só depois de confirmar o e-mail;
+- **firestore.rules**: cada pessoa só lê e grava o próprio documento;
 - **o site** com os cabeçalhos de segurança do `firebase.json` (CSP, anti-iframe, HTTPS obrigatório).
 
 No fim aparece o endereço, algo como `https://meu-controle-financeiro.web.app`.
@@ -65,7 +65,7 @@ No fim aparece o endereço, algo como `https://meu-controle-financeiro.web.app`.
 
 ## 6. Testar
 
-1. Abra o endereço, clique em **Criar conta**, confirme o e-mail pelo link que chegar.
+1. Abra o endereço, clique em **Criar conta** e escolha login e senha.
 2. Guarde a **chave de recuperação** que o app mostra.
 3. No console: **Firestore → users → (seu id)**. Os campos `vault` e `data` devem ser só texto embaralhado: nenhum valor em reais legível.
 

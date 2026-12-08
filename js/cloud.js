@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Conversa com o Firebase pela API REST (sem SDK): login (Identity Toolkit) e banco (Firestore).
+ * Conversa com o Firebase pela API REST (sem SDK): login e senha (Identity Toolkit) e banco (Firestore).
  * Só trafega o que já saiu criptografado do vault.js: o servidor guarda blocos que não consegue ler.
  *
  * Banco: um documento por pessoa em users/{uid} com 3 campos:
@@ -13,23 +13,31 @@ window.Cloud = (() => {
   const enabled = () => Boolean(cfg().apiKey && cfg().projectId);
   const SESSION_KEY = 'mcf-sessao';
 
+  // Conta = LOGIN + senha (sem e-mail). O Firebase só aceita e-mail, então o login vira um
+  // endereço interno que nunca recebe mensagem: "mdalmacio" -> "mdalmacio@usuarios.mcf.app".
+  const LOGIN_DOMAIN = '@usuarios.mcf.app';
+  const normalizeUser = (u) => String(u || '').trim().toLowerCase();
+  const validUser = (u) => /^[a-z0-9][a-z0-9._-]{2,29}$/.test(u);
+  const toEmail = (u) => normalizeUser(u) + LOGIN_DOMAIN;
+  const userOf = (email) => String(email || '').replace(LOGIN_DOMAIN, '');
+
   const MESSAGES = {
-    EMAIL_EXISTS: 'Já existe uma conta com esse e-mail. Tente entrar.',
-    INVALID_LOGIN_CREDENTIALS: 'E-mail ou senha incorretos.',
-    EMAIL_NOT_FOUND: 'E-mail ou senha incorretos.',
-    INVALID_PASSWORD: 'E-mail ou senha incorretos.',
-    INVALID_EMAIL: 'E-mail inválido.',
+    EMAIL_EXISTS: 'Esse login já existe. Escolha outro ou entre.',
+    INVALID_LOGIN_CREDENTIALS: 'Login ou senha incorretos.',
+    EMAIL_NOT_FOUND: 'Login ou senha incorretos.',
+    INVALID_PASSWORD: 'Login ou senha incorretos.',
+    INVALID_EMAIL: 'Login inválido.',
     MISSING_PASSWORD: 'Digite a senha.',
     WEAK_PASSWORD: 'Senha fraca demais.',
     USER_DISABLED: 'Esta conta foi desativada.',
     TOO_MANY_ATTEMPTS_TRY_LATER: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
-    OPERATION_NOT_ALLOWED: 'Login por e-mail não está ativado no Firebase (veja SETUP-FIREBASE.md).',
+    OPERATION_NOT_ALLOWED: 'Login não está ativado no Firebase (veja SETUP-FIREBASE.md).',
     CREDENTIAL_TOO_OLD_LOGIN_AGAIN: 'Por segurança, entre de novo antes de fazer isso.',
     TOKEN_EXPIRED: 'Sua sessão expirou. Entre de novo.',
     INVALID_REFRESH_TOKEN: 'Sua sessão expirou. Entre de novo.',
     INVALID_ID_TOKEN: 'Sua sessão expirou. Entre de novo.',
     USER_NOT_FOUND: 'Conta não encontrada. Entre de novo.',
-    PERMISSION_DENIED: 'Acesso negado. Confirme seu e-mail e entre de novo.',
+    PERMISSION_DENIED: 'Acesso negado. Entre de novo.',
     CONFLITO: 'Seus dados mudaram em outro aparelho.',
     SEM_SESSAO: 'Você não está conectado.',
   };
@@ -112,19 +120,11 @@ window.Cloud = (() => {
   }
 
   // ---------- conta ----------
-  async function signUp(email, password, remember = true) {
-    setSession(await idt('accounts:signUp', { email, password, returnSecureToken: true }), remember);
-    await idt('accounts:sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: session.idToken });
+  async function signUp(user, password, remember = true) {
+    setSession(await idt('accounts:signUp', { email: toEmail(user), password, returnSecureToken: true }), remember);
   }
-  async function signIn(email, password, remember) {
-    setSession(await idt('accounts:signInWithPassword', { email, password, returnSecureToken: true }), remember);
-  }
-  const sendVerification = async () => idt('accounts:sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: await token() });
-  const sendPasswordReset = (email) => idt('accounts:sendOobCode', { requestType: 'PASSWORD_RESET', email });
-  async function isVerified() {
-    await refresh(); // token novo traz o "email_verified" atualizado, que as regras do banco exigem
-    const j = await idt('accounts:lookup', { idToken: session.idToken });
-    return Boolean(j.users?.[0]?.emailVerified);
+  async function signIn(user, password, remember) {
+    setSession(await idt('accounts:signInWithPassword', { email: toEmail(user), password, returnSecureToken: true }), remember);
   }
   async function changePassword(newPassword) {
     setSession(await idt('accounts:update', { idToken: await token(), password: newPassword, returnSecureToken: true }));
@@ -170,9 +170,10 @@ window.Cloud = (() => {
   const deleteDoc = async () => call(docUrl(), { method: 'DELETE', headers: await auth() });
 
   return {
-    enabled, CloudError,
+    enabled, CloudError, normalizeUser, validUser, userOf,
     get session() { return session; },
-    signUp, signIn, signOut: clearSession, sendVerification, sendPasswordReset, isVerified,
+    get user() { return session ? userOf(session.email) : null; },
+    signUp, signIn, signOut: clearSession,
     changePassword, deleteAccount, getDoc, putDoc, deleteDoc,
   };
 })();
