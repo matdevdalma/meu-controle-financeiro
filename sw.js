@@ -4,7 +4,7 @@
  * NÃO guarda seus dados financeiros: as chamadas ao Firebase (outro domínio) passam direto.
  * Mudou algum arquivo do app? Aumente a versão abaixo para o celular baixar de novo.
  */
-const CACHE = 'meu-controle-financeiro-v4';
+const CACHE = 'meu-controle-financeiro-v5';
 const FILES = [
   './', 'index.html', 'css/style.css',
   'js/config.js', 'js/money.js', 'js/engine.js', 'js/vault.js', 'js/cloud.js',
@@ -34,7 +34,7 @@ self.addEventListener('fetch', (e) => {
   url.hash = '';
   if (!APP_URLS.has(url.href)) return; // outro site/projeto: o navegador resolve sozinho
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' }) // sempre confere com o servidor: nada de versão velha
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
