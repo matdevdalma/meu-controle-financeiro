@@ -8,7 +8,7 @@ A primeira tela é a página de login, com três abas:
 
 - **Entrar**: login e senha, com "Manter conectado neste aparelho".
 - **Criar conta**: só login (sem e-mail) e senha de no mínimo 8 caracteres. Depois de criar, o app já salva os dados da pessoa na conta, **criptografados de ponta a ponta** e sincronizados entre computador e celular.
-- **Simulador**: o app completo com dados inventados, para conhecer. Nada é salvo.
+- **Simulador**: o app completo, começando zerado, para testar. Nada é salvo.
 
 O login usa o Firebase (passo a passo em [SETUP-FIREBASE.md](SETUP-FIREBASE.md)). Enquanto o `js/config.js` estiver vazio, só o Simulador funciona.
 

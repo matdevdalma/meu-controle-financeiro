@@ -2,7 +2,7 @@
 /*
  * Liga tudo: página de login (Entrar / Criar conta / Simulador), a conta online
  * e a sincronização criptografada com o Firebase.
- * Simulador = o app com dados inventados, só na memória: nada é salvo.
+ * Simulador = o app zerado, só na memória: nada é salvo.
  *
  * Regra de ouro: os dados financeiros só existem ABERTOS na memória deste aparelho.
  * No servidor e no cache local eles ficam sempre criptografados (vault.js).
@@ -102,7 +102,7 @@
     show('unlock', { user: Cloud.user });
   }
 
-  /** Simulador: o app de verdade, com dados de exemplo, sem salvar nada */
+  /** Simulador: o app de verdade, zerado, sem salvar nada */
   function startDemo() {
     S.mode = 'demo';
     enterApp(Engine.emptyData(), () => true);
@@ -449,7 +449,7 @@
     } else {
       $('#accAvatar').textContent = '🧪';
       $('#accTitle').textContent = 'Simulador';
-      $('#accSub').textContent = 'Dados inventados para conhecer o app. Nada é salvo.';
+      $('#accSub').textContent = 'Começa zerado para conhecer o app. Nada é salvo.';
       actions.push(btn('Criar minha conta', 'btn-primary', () => leaveDemo('signup')));
       actions.push(btn('Entrar', 'btn-ghost', () => leaveDemo('login')));
     }

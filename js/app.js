@@ -412,8 +412,8 @@ window.startApp = function startApp(ctx) {
     let text, buttons, cls;
     if (ctx.mode === 'demo') {
       cls = 'is-alert';
-      text = [h('strong', null, '🧪 Simulador: o app com dados inventados.'),
-        h('p', { class: 'muted' }, 'Mexa à vontade: nada é salvo. Crie sua conta para guardar os seus dados de verdade.')];
+      text = [h('strong', null, '🧪 Simulador: teste o app à vontade.'),
+        h('p', { class: 'muted' }, 'Começa zerado e nada é salvo. Crie sua conta para guardar os seus dados de verdade.')];
       buttons = [h('button', { class: 'btn btn-primary', onclick: () => ctx.leaveDemo('signup') }, 'Criar conta'),
         h('button', { class: 'btn btn-ghost', onclick: () => ctx.leaveDemo('login') }, 'Entrar'), simBtn];
     } else if (data.example) {
@@ -430,8 +430,7 @@ window.startApp = function startApp(ctx) {
     } else if (!data.opening) {
       cls = 'is-alert';
       text = [h('strong', null, 'Comece pelo saldo inicial.'),
-        h('p', { class: 'muted' }, 'Quanto tinha na conta num dia (ex.: hoje). Sem ele não dá para saber o saldo de cada dia.',
-          !data.rules.length && !data.entries.length ? h('button', { class: 'link-btn inline-link', onclick: loadExample }, 'Ver com dados de exemplo') : null)];
+        h('p', { class: 'muted' }, 'Quanto tinha na conta num dia (ex.: hoje). Sem ele não dá para saber o saldo de cada dia.')];
       buttons = [h('button', { class: 'btn btn-primary', onclick: openOpening }, 'Definir saldo inicial'), simBtn, addBtn];
     } else {
       cls = 'is-quiet';
@@ -1196,56 +1195,6 @@ window.startApp = function startApp(ctx) {
     else if (e.key === 'n' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openNew('entry'); }
   });
 
-  // ---------- dados de exemplo (inventados, nada real) ----------
-  function loadExample() {
-    const d = Engine.emptyData();
-    const m = (n) => Engine.addMonths(thisMonth, n);
-    d.example = true;
-    d.opening = { date: `${m(-3)}-01`, amount: 90000 };
-    const rule = (o) => d.rules.push({ id: uid() + d.rules.length, end: '', category: 'Outros', ...o });
-    rule({ type: 'fixed', kind: 'out', name: 'Aluguel', category: 'Moradia', amount: 120000, day: 5, start: m(-6) });
-    rule({ type: 'fixed', kind: 'out', name: 'Internet', category: 'Contas da casa', amount: 9990, day: 10, start: m(-6) });
-    rule({ type: 'fixed', kind: 'out', name: 'Luz', category: 'Contas da casa', amount: 18000, day: 15, start: m(-6) });
-    rule({ type: 'fixed', kind: 'out', name: 'Plano do celular', category: 'Contas da casa', amount: 4990, day: 20, start: m(-6) });
-    rule({ type: 'fixed', kind: 'out', name: 'Streaming', category: 'Assinaturas', amount: 2190, day: 12, start: m(-6), end: m(2) });
-    rule({ type: 'installment', name: 'Celular novo', category: 'Compras', amount: 15000, day: 8, first: m(-4), count: 10 });
-    rule({ type: 'installment', name: 'Pneus', category: 'Carro / Uber', amount: 22000, day: 18, first: m(-1), count: 4 });
-    const luz = d.rules.find((r) => r.name === 'Luz');
-    d.overrides[`${luz.id}|${thisMonth}`] = 21437;
-
-    // turnos inventados (gerador com semente fixa: o exemplo sai sempre igual)
-    let seed = 7;
-    const rnd = (a, b) => { seed = (seed * 1103515245 + 12345) % 2147483648; return a + Math.round((seed / 2147483648) * (b - a)); };
-    for (let date = `${m(-3)}-01`; date <= today; date = Engine.addDays(date, 1)) {
-      const wd = Engine.weekdayOf(date);
-      if (wd === 0) continue; // folga domingo: semana de 6 dias
-      addShift(d, { id: uid() + 's' + d.shifts.length, date, gross: rnd(150, 270) * 100 + rnd(0, 99),
-        spent: rnd(50, 80) * 100 + (rnd(0, 3) === 0 ? 1500 : 0), km: rnd(130, 240), minutes: rnd(330, 540) });
-    }
-    d.settings.uberMode = true;
-    d.settings.offDays = [0];
-    const entry = (o) => {
-      const e = { id: uid() + 'x' + d.entries.length, category: 'Outros', ...o };
-      d.entries.push(e);
-      if (e.date <= today) d.paid['e|' + e.id] = true;
-    };
-    for (let k = -3; k <= 0; k++) {
-      const ym = m(k);
-      entry({ kind: 'out', name: 'Mercado', category: 'Mercado', amount: 34000 + k * -900, date: Engine.dateIn(ym, 3) });
-      entry({ kind: 'out', name: 'Mercado', category: 'Mercado', amount: 28000, date: Engine.dateIn(ym, 17) });
-      entry({ kind: 'out', name: 'Lanche', category: 'Alimentação fora', amount: 4500, date: Engine.dateIn(ym, 11) });
-    }
-    entry({ kind: 'in', name: 'Evento Chef Dalma', category: 'Chef Dalma', amount: 65000, date: Engine.dateIn(m(-1), 23) });
-    entry({ kind: 'out', name: 'Insumos do evento', category: 'Insumos Chef Dalma', amount: 18000, date: Engine.dateIn(m(-1), 22) });
-    entry({ kind: 'in', name: 'Evento Chef Dalma', category: 'Chef Dalma', amount: 80000, date: Engine.dateIn(m(0), 27) });
-    entry({ kind: 'out', name: 'Insumos do evento', category: 'Insumos Chef Dalma', amount: 22000, date: Engine.dateIn(m(0), 25) });
-
-    data = Engine.normalize(d); // garante que o exemplo também passa na validação
-    ensureGuardar();
-    if (ctx.mode === 'demo') return; // o simulador abre direto no exemplo, sem aviso
-    commit('Exemplo carregado. Nada disso é real.');
-  }
-
   // ---------- fechar o dia (modo Uber): só "entrou" e "saiu" do dia inteiro; km e horas opcionais ----------
   let editingShift = null;
   const optMoney = (sel) => { const v = $(sel).value.trim(); return v ? Money.parse(v) : 0; };
@@ -1468,8 +1417,7 @@ window.startApp = function startApp(ctx) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* sem offline, o app funciona igual */ });
   }
 
-  if (ctx.mode === 'demo') loadExample(); // simulador já abre com o exemplo
-  else if (ensureGuardar()) ctx.save(data); // quem já usava o modo Uber ganha o "Guardar" do fim do mês
+  if (ensureGuardar()) ctx.save(data); // quem já usava o modo Uber ganha o "Guardar" do fim do mês
   history.replaceState(null, '', '#' + tab);
   resetShift();
   render();
