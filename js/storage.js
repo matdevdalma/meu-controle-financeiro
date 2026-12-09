@@ -94,7 +94,7 @@ const Storage = (() => {
       return {
         goalEnd: Number.isSafeInteger(p.goalEnd) && p.goalEnd >= 0 ? p.goalEnd : 0,
         offDays: Array.isArray(p.offDays) ? p.offDays.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [],
-        tab: ['hoje', 'mes', 'uber', 'futuro', 'contas'].includes(p.tab) ? p.tab : 'hoje',
+        tab: p.tab === 'uber' ? 'diario' : ['hoje', 'mes', 'diario', 'futuro', 'contas'].includes(p.tab) ? p.tab : 'hoje',
       };
     } catch {
       return { goalEnd: 0, offDays: [], tab: 'hoje' };

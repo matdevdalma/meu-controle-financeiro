@@ -52,12 +52,6 @@ body::before {
     radial-gradient(40% 30% at 60% 100%, rgba(52, 211, 153, 0.09), transparent 70%);
   animation: aurora 26s ease-in-out infinite alternate;
 }
-body.is-uber::before {
-  background:
-    radial-gradient(38% 38% at 12% 8%, rgba(139, 124, 255, 0.22), transparent 70%),
-    radial-gradient(34% 34% at 92% 12%, rgba(34, 211, 238, 0.22), transparent 70%),
-    radial-gradient(40% 30% at 60% 100%, rgba(251, 191, 36, 0.07), transparent 70%);
-}
 body::after {
   content: "";
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -192,27 +186,6 @@ button { cursor: pointer; }
 .month-label:not(.is-current)::after { content: " ↺"; color: var(--accent-2); font-size: 13px; }
 .month-label:hover { border-color: var(--border-strong); }
 .top-right { grid-area: right; display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
-
-/* interruptor Modo Uber */
-.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-weight: 620; font-size: 13px; }
-.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.switch-track {
-  position: relative; width: 54px; height: 30px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08); border: 1px solid var(--border-strong);
-  transition: background .25s, border-color .25s;
-}
-.switch-thumb {
-  position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 13px;
-  background: #1a2030; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-  transition: transform .3s var(--ease), background .25s;
-  filter: grayscale(1);
-}
-.switch input:checked + .switch-track { background: rgba(34, 211, 238, 0.22); border-color: rgba(34, 211, 238, 0.65); }
-.switch input:checked + .switch-track .switch-thumb { transform: translateX(24px); background: #e6fbff; filter: none; }
-.switch input:focus-visible + .switch-track { outline: 2px solid var(--accent-2); outline-offset: 2px; }
-.switch-label { color: var(--muted); }
-.switch input:checked ~ .switch-label { color: #a5f3fc; }
 
 /* conta */
 .account-btn { position: relative; border: 0; background: none; padding: 0; border-radius: 50%; }
@@ -352,7 +325,7 @@ button { cursor: pointer; }
 .stat-hero.is-neg { background: linear-gradient(150deg, rgba(251, 113, 133, 0.22), rgba(251, 113, 133, 0.05)); border-color: rgba(251, 113, 133, 0.45); }
 .stat-hero.is-sim { border-style: dashed; border-color: rgba(34, 211, 238, 0.6); }
 
-/* ---------- KPIs da aba Uber ---------- */
+/* ---------- KPIs da aba Diário ---------- */
 .uber-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .uber-head .segmented { min-width: 340px; }
 .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
@@ -431,8 +404,6 @@ button { cursor: pointer; }
 .dot-out { background: var(--out); box-shadow: 0 0 8px var(--out); }
 .dot-neg { background: transparent; border: 1.5px solid var(--out); }
 .dot-sim { background: transparent; border: 1.5px dashed var(--sim); }
-.legend-sim { display: none !important; }
-body.is-uber .legend-sim { display: inline-flex !important; }
 .weekdays, .calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .weekdays { margin-bottom: 8px; }
 .weekdays span { text-align: center; color: var(--muted); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; }
@@ -691,8 +662,6 @@ body.is-uber .legend-sim { display: inline-flex !important; }
 /* ---------- Futuro ---------- */
 .future-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
 .future-side { display: flex; flex-direction: column; gap: 18px; }
-.sim-cta { display: flex; flex-direction: column; gap: 10px; border-color: rgba(34, 211, 238, 0.35); background: linear-gradient(160deg, rgba(34, 211, 238, 0.10), rgba(255, 255, 255, 0.02)); }
-.sim-cta p { margin: 0; }
 
 /* ---------- rodapé ---------- */
 .footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 6px 4px; font-size: 12.5px; }
@@ -877,7 +846,7 @@ body.is-uber .legend-sim { display: inline-flex !important; }
 /* celular: abas viram barra fixa embaixo, como app de banco */
 @media (max-width: 640px) {
   .app { padding: 14px 12px calc(100px + env(safe-area-inset-bottom)); gap: 14px; }
-  .brand small, .switch-label { display: none; }
+  .brand small { display: none; }
   .brand strong { font-size: 15px; }
   .month-nav.is-locked { display: none; }
   .month-label { min-width: 0; flex: 1; }

@@ -46,27 +46,23 @@ window.startApp = function startApp(ctx) {
   let selected = today;
   let sim = Storage.loadSim();
   let prefs = Storage.loadPrefs();
-  const TABS = ['hoje', 'mes', 'uber', 'futuro', 'contas'];
-  const UBER_CATS = ['Corridas', 'Uber', '99', 'Corridas particulares'];
-  const uberOn = () => data.settings.uberMode === true;
+  const TABS = ['hoje', 'mes', 'diario', 'futuro', 'contas'];
   // preferências antigas (antes ficavam abertas no navegador) passam para dentro dos dados criptografados
   if (prefs.goalEnd && !data.settings.goalEnd) data.settings.goalEnd = prefs.goalEnd;
   if (prefs.offDays?.length && !data.settings.offDays.length) data.settings.offDays = prefs.offDays;
   delete prefs.goalEnd;
   delete prefs.offDays;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : prefs.tab;
-  // modo Uber: o plano (ganho por dia rodado para sobrar R$ X no mês) fica sempre ligado, a não ser que a pessoa desligue
+  const hashTab = location.hash.slice(1) === 'uber' ? 'diario' : location.hash.slice(1); // link antigo da aba Uber
+  let tab = TABS.includes(hashTab) ? hashTab : prefs.tab;
+  // plano (ganho por dia de trabalho para pagar as contas e o Guardar) fica sempre ligado, a não ser que a pessoa desligue
   let planCache;
   const plan = () => (planCache === undefined ? (planCache = Engine.uberPlan(data, today, data.settings)) : planCache);
-  const planOn = () => uberOn() && !sim.uberOff && !!plan();
-  const simOn = () => (uberOn() ? planOn() : sim.active && sim.monthly > 0);
-  const SIM_NOTE = 'valor bruto: o combustível sai daqui';
-  /** dados usados nas contas da tela: os reais + a simulação ligada (plano Uber ou lucro mensal) */
-  const calcData = () => {
-    if (uberOn()) return planOn() ? Engine.withPlan(data, plan()) : data;
-    return simOn() ? Engine.simulate(data, sim.monthly, today) : data;
-  };
+  const planOn = () => !sim.uberOff && !!plan();
+  const simOn = planOn;
+  const SIM_NOTE = 'valor bruto: os gastos do dia saem daqui';
+  /** dados usados nas contas da tela: os reais + o ganho simulado do plano, se ligado */
+  const calcData = () => (planOn() ? Engine.withPlan(data, plan()) : data);
 
   // "Guardar": conta fixa de verdade no último dia de cada mês (dia 31 cai no último dia dos meses curtos)
   const guardRule = () => data.rules.find((r) => r.type === 'fixed' && r.category === 'Guardar' && (!r.end || r.end >= thisMonth));
@@ -82,9 +78,9 @@ window.startApp = function startApp(ctx) {
       else { r.end = Engine.addMonths(thisMonth, -1); Engine.pruneRule(data, r); }
     }
   }
-  /** modo Uber ligado e sem "Guardar" ativo: cria com o valor das configurações */
+  /** sem "Guardar" ativo: cria com o valor das configurações */
   function ensureGuardar() {
-    if (!uberOn() || guardRule() || !(data.settings.sobra > 0)) return false;
+    if (guardRule() || !(data.settings.sobra > 0)) return false;
     setGuardar(data.settings.sobra);
     return true;
   }
@@ -114,8 +110,7 @@ window.startApp = function startApp(ctx) {
   // ---------- desenho ----------
   function render() {
     planCache = undefined; // os dados podem ter mudado: recalcula o plano
-    if (tab === 'uber' && !uberOn()) tab = 'hoje';
-    if ((tab === 'hoje' || tab === 'uber') && view !== thisMonth) view = thisMonth; // sempre o mês atual
+    if ((tab === 'hoje' || tab === 'diario') && view !== thisMonth) view = thisMonth; // sempre o mês atual
     if (selected.slice(0, 7) !== view) selected = view === thisMonth ? today : `${view}-01`;
     const mv = Engine.monthView(calcData(), view);
     renderTabs();
@@ -133,7 +128,7 @@ window.startApp = function startApp(ctx) {
     renderCategories(mv);
     renderMonthChart(mv);
     renderToday();
-    renderUber();
+    renderDaily();
     renderBackupInfo();
   }
 
@@ -149,11 +144,7 @@ window.startApp = function startApp(ctx) {
     }
     for (const p of document.querySelectorAll('[data-page]')) p.hidden = p.dataset.page !== tab;
     for (const p of document.querySelectorAll('[data-pages]')) p.hidden = !p.dataset.pages.split(' ').includes(tab);
-    $('#monthNav').classList.toggle('is-locked', tab === 'hoje' || tab === 'uber');
-    $('#uberTab').hidden = !uberOn();
-    $('#uberToggle').checked = uberOn();
-    document.body.classList.toggle('is-uber', uberOn());
-    $('#brandSub').textContent = uberOn() ? 'modo Uber ligado' : 'seu dinheiro, dia a dia';
+    $('#monthNav').classList.toggle('is-locked', tab === 'hoje' || tab === 'diario');
     // indicador que desliza até a aba ativa
     requestAnimationFrame(() => {
       const active = $('#tabs .is-active');
@@ -196,8 +187,7 @@ window.startApp = function startApp(ctx) {
   // ---------- aba HOJE ----------
   function renderToday() {
     renderHero();
-    if (uberOn()) renderGoal(); else renderAllowance();
-    $('#shiftForm').hidden = !uberOn();
+    renderGoal();
     renderAlert();
     const mvNow = Engine.monthView(calcData(), thisMonth);
     const items = mvNow.days[Number(today.slice(8)) - 1].items.filter((o) => o.source !== 'sim');
@@ -210,7 +200,7 @@ window.startApp = function startApp(ctx) {
     const st = data.settings;
     const pl = plan();
     const head = h('div', { class: 'panel-head' }, h('h2', null, 'Meta de hoje'));
-    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dias que você roda' },
+    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Dias de trabalho' },
       ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map((l, i) => {
         const off = st.offDays.includes(i);
         return h('button', {
@@ -233,7 +223,7 @@ window.startApp = function startApp(ctx) {
       },
     });
     const settings = h('div', { class: 'goal-settings' },
-      h('div', null, h('span', { class: 'muted small' }, 'Dias que você roda'), chips),
+      h('div', null, h('span', { class: 'muted small' }, 'Dias de trabalho'), chips),
       h('label', null, h('span', { class: 'muted small' }, 'Guardar no fim do mês'), guardInput));
     if (!pl) { fill(card, head, h('p', { class: 'empty' }, 'Defina o saldo inicial: a meta parte do que você tem em caixa hoje.'), settings); return; }
 
@@ -258,7 +248,7 @@ window.startApp = function startApp(ctx) {
       ? h('div', { class: 'goal-status is-done' }, h('strong', null, 'Hoje fechado ✓'),
         h('span', { class: 'num' }, `entrou ${money(shiftToday.gross)} · saiu ${money(shiftToday.spent)} · lucro ${Money.formatSigned(shiftToday.gross - shiftToday.spent)}`))
       : h('div', { class: 'goal-status' }, h('strong', null, todayWork ? 'Hoje ainda não fechado' : 'Hoje é folga'),
-        h('span', null, todayWork ? 'No fim do dia, lance quanto entrou e quanto saiu em "Fechar o dia".' : 'A meta conta só os dias que você roda.'));
+        h('span', null, todayWork ? 'No fim do dia, lance quanto entrou e quanto saiu em "Fechar o dia".' : 'A meta conta só os dias de trabalho.'));
 
     fill(card, head,
       h('div', { class: `goal-big ${cls}` }, h('strong', { class: 'num' }, big), h('span', null, sub)),
@@ -273,51 +263,6 @@ window.startApp = function startApp(ctx) {
       settings);
   }
 
-  function goalEndInput() {
-    return h('input', {
-      class: 'inline-input num', inputmode: 'decimal', value: Money.toInput(data.settings.goalEnd), 'aria-label': 'Terminar o mês com pelo menos',
-      onchange: (e) => {
-        const raw = e.target.value.trim();
-        const v = Money.parse(raw);
-        if (!raw || v === 0) data.settings.goalEnd = 0;
-        else if (v > 0) data.settings.goalEnd = v;
-        else { toast('Valor inválido para a sobra do mês.', true); render(); return; }
-        commit();
-      },
-    });
-  }
-
-  /** modo pessoal: quanto dá para gastar por dia até o fim do mês */
-  function renderAllowance() {
-    const card = $('#goalCard');
-    const a = Engine.spendAllowance(data, today, data.settings);
-    const mName = MONTHS[+thisMonth.slice(5) - 1];
-    const head = h('div', { class: 'panel-head' }, h('h2', null, 'Quanto posso gastar hoje'), h('span', { class: 'muted' }, `até o fim de ${mName}`));
-    if (!a) { fill(card, head, h('p', { class: 'empty' }, 'Defina o saldo inicial para calcular.')); return; }
-    let big, sub, cls = '', progress = null;
-    if (a.free > 0) {
-      big = moneyEl('allow', a.perDay);
-      sub = `por dia, nos ${a.remainingDays} dia(s) que faltam · sobram ${money(a.free)} no mês, já contando as contas lançadas`;
-      const ratio = a.perDay ? a.spentToday / a.perDay : 1;
-      cls = 'is-ok';
-      progress = h('div', { class: 'goal-progress' },
-        h('div', { class: 'goal-progress-head' }, h('span', { class: 'muted' }, 'gasto hoje (avulsos)'),
-          h('strong', { class: `num ${ratio > 1 ? 'c-out' : ''}` }, `${money(a.spentToday)} de ${money(a.perDay)}`)),
-        h('span', { class: `progress progress-lg ${ratio > 1 ? 'is-over' : ''}`, style: `--p:${Math.min(1, ratio) * 100}%` }),
-        ratio > 1 ? h('span', { class: 'c-out small' }, `Passou ${money(a.spentToday - a.perDay)} do limite de hoje: amanhã o limite diminui.`) : null);
-    } else {
-      big = 'Mês no vermelho';
-      cls = 'is-bad';
-      sub = `faltam ${money(-a.free)} para fechar ${data.settings.goalEnd ? 'com a sobra que você quer' : 'no zero'}: corte ${money(Math.ceil(-a.free / a.remainingDays))} por dia ou busque uma renda extra.`;
-    }
-    fill(card, head,
-      h('div', { class: `goal-big ${cls}` }, h('strong', null, big), h('span', null, sub)),
-      progress,
-      h('div', { class: 'goal-settings' },
-        h('label', null, h('span', { class: 'muted small' }, 'Terminar o mês com pelo menos'), goalEndInput())),
-      h('p', { class: 'muted small' }, 'Conta só o que é real. Lance as contas do mês e marque ✓ o que já pagou para o número ficar certo.'));
-  }
-
   /** cartão principal estilo banco: saldo de hoje, fim do mês e minigráfico */
   function renderHero() {
     const el = $('#heroCard');
@@ -329,7 +274,7 @@ window.startApp = function startApp(ctx) {
     fill(el,
       h('div', { class: 'hero-top' },
         h('span', { class: 'hero-label' }, 'Saldo hoje'),
-        h('span', { class: 'hero-chip' }, uberOn() ? '🚗 Modo Uber' : '● Pessoal')),
+        h('span', { class: 'hero-chip' }, dateLong(today))),
       h('div', { class: `hero-balance ${bal !== null && bal < 0 ? 'is-neg' : ''}` },
         bal === null ? h('span', { class: 'hero-empty' }, 'R$ —') : moneyEl('hero', bal)),
       h('div', { class: 'hero-row' },
@@ -404,10 +349,8 @@ window.startApp = function startApp(ctx) {
   /** faixa única de ações (todas as abas): o texto muda conforme a situação, os botões ficam sempre aqui */
   function renderBanner() {
     const b = $('#banner');
-    const simBtn = uberOn()
-      ? h('button', { class: `btn btn-sim ${planOn() ? 'is-on' : ''}`, 'aria-pressed': planOn(), title: 'Ganho simulado por dia rodado nos saldos',
-        onclick: () => setSim({ ...sim, uberOff: planOn() }, planOn() ? 'Simulação desligada: só o real.' : 'Simulação ligada: ganho por dia rodado nos saldos.') }, 'Simulação')
-      : h('button', { class: `btn btn-sim ${simOn() ? 'is-on' : ''}`, onclick: openSim }, 'Saldo simulado');
+    const simBtn = h('button', { class: `btn btn-sim ${planOn() ? 'is-on' : ''}`, 'aria-pressed': planOn(), title: 'Ganho simulado por dia de trabalho nos saldos',
+      onclick: () => setSim({ ...sim, uberOff: planOn() }, planOn() ? 'Simulação desligada: só o real.' : 'Simulação ligada: ganho por dia de trabalho nos saldos.') }, 'Simulação');
     const addBtn = h('button', { class: `btn ${data.opening || data.example ? 'btn-primary' : 'btn-ghost'}`, onclick: () => openNew('entry') }, '+ Lançamento');
     let text, buttons, cls;
     if (ctx.mode === 'demo') {
@@ -415,7 +358,9 @@ window.startApp = function startApp(ctx) {
       text = [h('strong', null, '🧪 Simulador: teste o app à vontade.'),
         h('p', { class: 'muted' }, 'Começa zerado e nada é salvo. Crie sua conta para guardar os seus dados de verdade.')];
       buttons = [h('button', { class: 'btn btn-primary', onclick: () => ctx.leaveDemo('signup') }, 'Criar conta'),
-        h('button', { class: 'btn btn-ghost', onclick: () => ctx.leaveDemo('login') }, 'Entrar'), simBtn];
+        h('button', { class: 'btn btn-ghost', onclick: () => ctx.leaveDemo('login') }, 'Entrar'),
+        h('button', { class: 'btn btn-ghost', onclick: openOpening }, data.opening ? `Saldo inicial: ${money(data.opening.amount)}` : 'Definir saldo inicial'),
+        simBtn, addBtn];
     } else if (data.example) {
       cls = 'is-alert';
       text = [h('strong', null, 'Você está vendo dados de exemplo.'),
@@ -423,7 +368,6 @@ window.startApp = function startApp(ctx) {
       buttons = [h('button', { class: 'btn btn-ghost', onclick: () => {
         if (!confirm('Apagar os dados de exemplo e começar do zero?')) return;
         data = Engine.emptyData();
-        data.settings.uberMode = uberOn();
         commit('Pronto, tudo limpo. Comece pelo saldo inicial.');
         openOpening();
       } }, 'Apagar exemplo'), simBtn, addBtn];
@@ -447,36 +391,20 @@ window.startApp = function startApp(ctx) {
     const bar = $('#simBar');
     bar.hidden = !simOn();
     if (!simOn()) return;
-    if (uberOn()) {
-      const pl = plan();
-      const m = pl.months.find((x) => x.ym === view);
-      const g = view === thisMonth ? pl.segments.find((x) => x.until.slice(0, 7) === thisMonth) : null;
-      bar.replaceChildren(
-        h('div', { class: 'sim-info' },
-          h('span', { class: 'sim-tag' }, 'Simulação Uber'),
-          !m ? h('span', null, 'Mês que já passou: só valores reais.')
-            : g ? h('span', null, h('strong', { class: 'num c-sim' }, `+${money(g.perDay)}`), ` bruto por dia até ${dateShort(g.until)}`,
-              m.simTotal ? h('span', { class: 'muted' }, ` · ${money(m.simTotal)} simulados no mês`) : null)
-            : m.simTotal ? h('span', null, h('strong', { class: 'num c-sim' }, `≈ ${money(m.simTotal)}`), ` bruto em ${m.open} dia(s) de trabalho em ${monthShort(view)}`)
-            : h('strong', { class: 'c-in' }, `${monthShort(view)} fecha sem precisar simular`),
-          h('span', { class: 'badge badge-sim' }, SIM_NOTE)),
-        h('div', { class: 'banner-actions' },
-          h('button', { class: 'btn btn-small btn-ghost', onclick: () => setSim({ ...sim, uberOff: true }, 'Simulação desligada: só o real.') }, 'Desligar')));
-      return;
-    }
-    const verdict = mv.end === null ? null
-      : mv.end >= 0
-        ? h('strong', { class: 'c-in' }, `Fecha: sobra ${money(mv.end)} em ${monthShort(view)}`)
-        : h('strong', { class: 'c-out' }, `Não fecha: faltam ${money(-mv.end)} em ${monthShort(view)}`);
+    const pl = plan();
+    const m = pl.months.find((x) => x.ym === view);
+    const g = view === thisMonth ? pl.segments.find((x) => x.until.slice(0, 7) === thisMonth) : null;
     bar.replaceChildren(
       h('div', { class: 'sim-info' },
-        h('span', { class: 'sim-tag' }, 'Simulação ligada'),
-        h('span', null, `+${money(sim.monthly)}/mês de lucro, de hoje em diante`),
-        verdict,
-        mv.negativeDays ? h('span', { class: 'badge badge-warn' }, `${mv.negativeDays} dia(s) no vermelho`) : null),
+        h('span', { class: 'sim-tag' }, 'Simulação'),
+        !m ? h('span', null, 'Mês que já passou: só valores reais.')
+          : g ? h('span', null, h('strong', { class: 'num c-sim' }, `+${money(g.perDay)}`), ` bruto por dia até ${dateShort(g.until)}`,
+            m.simTotal ? h('span', { class: 'muted' }, ` · ${money(m.simTotal)} simulados no mês`) : null)
+          : m.simTotal ? h('span', null, h('strong', { class: 'num c-sim' }, `≈ ${money(m.simTotal)}`), ` bruto em ${m.open} dia(s) de trabalho em ${monthShort(view)}`)
+          : h('strong', { class: 'c-in' }, `${monthShort(view)} fecha sem precisar simular`),
+        h('span', { class: 'badge badge-sim' }, SIM_NOTE)),
       h('div', { class: 'banner-actions' },
-        h('button', { class: 'btn btn-small', onclick: openSim }, 'Ajustar'),
-        h('button', { class: 'btn btn-small btn-ghost', onclick: () => setSim({ ...sim, active: false }, 'Simulação desligada.') }, 'Desligar')));
+        h('button', { class: 'btn btn-small btn-ghost', onclick: () => setSim({ ...sim, uberOff: true }, 'Simulação desligada: só o real.') }, 'Desligar')));
   }
 
   function stat(label, value, sub, cls = '') {
@@ -495,7 +423,7 @@ window.startApp = function startApp(ctx) {
       stat('Entradas', t.in, t.pendingIn ? `${money(t.pendingIn)} a receber` : 'tudo recebido', 'stat-in'),
       stat('Saídas', t.out, t.pendingOut ? `${money(t.pendingOut)} a pagar` : 'tudo pago', 'stat-out'),
       stat(t.sim ? 'Saldo final simulado' : 'Saldo final previsto', noBal ? '—' : mv.end,
-        t.sim ? (planOn() ? `inclui +${money(t.sim)} de ganho simulado (${SIM_NOTE})` : `inclui +${money(t.sim)} de lucro simulado`)
+        t.sim ? `inclui +${money(t.sim)} de ganho simulado (${SIM_NOTE})`
           : noBal ? `resultado do mês: ${Money.formatSigned(t.in - t.out)}` : `resultado do mês: ${Money.formatSigned(mv.end - mv.start)}`,
         `stat-hero ${neg(mv.end)} ${t.sim ? 'is-sim' : ''}`),
       stat('Menor saldo do mês', mv.min ? mv.min.value : '—',
@@ -580,8 +508,8 @@ window.startApp = function startApp(ctx) {
         ? h('ul', { class: 'items' }, d.items.map((o) => (o.source === 'sim'
           ? h('li', { class: 'item is-in is-sim' },
             h('span', { class: 'sim-icon', 'aria-hidden': 'true' }, '≈'),
-            h('div', { class: 'item-main' }, h('span', { class: 'item-name' }, o.plan ? 'Ganho simulado' : 'Lucro simulado'),
-              h('span', { class: 'item-meta muted' }, o.plan ? `${SIM_NOTE} · meta para pagar as contas e o Guardar` : `parte do dia de ${money(sim.monthly)}/mês`)),
+            h('div', { class: 'item-main' }, h('span', { class: 'item-name' }, 'Ganho simulado'),
+              h('span', { class: 'item-meta muted' }, `${SIM_NOTE} · meta para pagar as contas e o Guardar`)),
             h('span', { class: 'item-amount num' }, signedOcc(o)))
           : itemRow(o))))
         : h('p', { class: 'empty' }, 'Nada neste dia.'),
@@ -589,8 +517,7 @@ window.startApp = function startApp(ctx) {
   }
 
   function renderTimeline(mv) {
-    // a linha do tempo mostra o real + o ganho simulado do plano Uber (colorido); o lucro mensal simulado
-    // cairia em todo dia e poluiria a lista, então dele só aparece o efeito no saldo
+    // a linha do tempo mostra o real + o ganho simulado do plano (colorido)
     const real = (o) => o.source !== 'sim';
     const shown = (o) => real(o) || o.plan;
     const days = mv.days.filter((d) => d.items.some(shown)).map((d) => ({ ...d, items: d.items.filter(shown) }));
@@ -671,16 +598,14 @@ window.startApp = function startApp(ctx) {
           r.negativeDays ? h('span', { class: 'badge badge-warn' }, `${r.negativeDays} dia(s) no vermelho`) : null)))),
       planOn()
         ? h('p', { class: 'proj-note' }, h('span', { class: 'legend-ghost' }),
-          `Com a simulação Uber: cada dia rodado ganha o necessário para o saldo cobrir cada conta, de meta em meta, até o Guardar do fim do mês (${SIM_NOTE}).`)
-        : simOn()
-        ? h('p', { class: 'proj-note' }, `Projeção com +${money(sim.monthly)}/mês de lucro simulado.`)
+          `Com a simulação: cada dia de trabalho ganha o necessário para o saldo cobrir cada conta, de meta em meta, até o Guardar do fim do mês (${SIM_NOTE}).`)
         : avg
         ? h('p', { class: 'proj-note' }, h('span', { class: 'legend-ghost' }),
           `Barra clara: se os avulsos repetirem a média dos últimos ${avg.months} mês(es) — `,
           h('span', { class: 'num c-in' }, money(avg.in)), ' de renda, ',
           h('span', { class: 'num c-out' }, money(avg.out)), ' de gastos, líquido ',
           h('strong', { class: 'num' }, Money.formatSigned(avg.net) + '/mês'), '. É estimativa, não dinheiro garantido.')
-        : h('p', { class: 'proj-note muted' }, 'Com pelo menos 1 mês completo de lançamentos avulsos (Uber, combustível, mercado), aparece um cenário com a sua média.'));
+        : h('p', { class: 'proj-note muted' }, 'Com pelo menos 1 mês completo de lançamentos avulsos (entradas do dia, combustível, mercado), aparece um cenário com a sua média.'));
   }
 
   function renderRules() {
@@ -822,7 +747,7 @@ window.startApp = function startApp(ctx) {
 
   function fillCategories(kind, current) {
     const sel = $('#fCategory');
-    const opts = CATEGORIES[kind].filter((c) => uberOn() || !UBER_CATS.includes(c));
+    const opts = [...CATEGORIES[kind]];
     if (current && !opts.includes(current)) opts.unshift(current);
     sel.replaceChildren(...opts.map((c) => h('option', { value: c }, c)));
     sel.value = current && opts.includes(current) ? current : opts[0];
@@ -1078,8 +1003,7 @@ window.startApp = function startApp(ctx) {
     d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
   }
 
-  // ---------- diálogo saldo simulado ----------
-  const simDlg = $('#simDialog');
+  // ---------- simulação (plano do dia a dia) ----------
 
   function setSim(next, msg) {
     sim = next;
@@ -1087,65 +1011,6 @@ window.startApp = function startApp(ctx) {
     toast(msg);
     render();
   }
-
-  function openSim() {
-    $('#simAmount').value = sim.monthly ? Money.toInput(sim.monthly) : '';
-    $('#simOff').hidden = !simOn();
-    $('#simError').textContent = '';
-    renderSimReport();
-    simDlg.showModal();
-    $('#simAmount').select();
-  }
-
-  /** veredito ao vivo enquanto digita: fecha ou não, e quanto de lucro mínimo precisa */
-  function renderSimReport() {
-    const box = $('#simResult');
-    const typed = Money.parse($('#simAmount').value);
-    const monthly = typed > 0 ? typed : 0;
-    if (!data.opening) {
-      box.replaceChildren(h('p', { class: 'muted' }, 'Defina o saldo inicial primeiro: sem ele não dá para saber se a conta fecha.'));
-      return;
-    }
-    if (view < thisMonth) {
-      box.replaceChildren(h('p', { class: 'muted' }, `${monthLabel(view)} já passou. A simulação vale de hoje em diante: volte para o mês atual ou um futuro.`));
-      return;
-    }
-    const mv = Engine.monthView(Engine.simulate(data, monthly, today), view);
-    const closes = mv.end >= 0;
-    const needEnd = Engine.breakEven(data, view, today, (m) => m.end >= 0);
-    const needDays = Engine.breakEven(data, view, today, (m) => m.end >= 0 && m.negativeDays === 0);
-    const span = view === thisMonth ? 'por mês' : `todo mês, de hoje até ${monthShort(view)}`;
-    const need = (v, impossible) => (v === null ? h('span', { class: 'c-out' }, impossible)
-      : v === 0 ? h('span', { class: 'c-in' }, 'já está ok sem lucro extra')
-      : h('strong', { class: 'num' }, `${money(v)} ${span}`));
-
-    box.replaceChildren(
-      h('div', { class: `verdict ${closes ? 'is-ok' : 'is-bad'}` },
-        h('span', { class: 'verdict-icon', 'aria-hidden': 'true' }, closes ? '✓' : '✗'),
-        h('div', null,
-          h('strong', null, closes ? `Fecha ${monthLabel(view)}` : `Não fecha ${monthLabel(view)}`),
-          h('span', { class: 'num' }, `saldo final ${money(mv.end)}`,
-            closes ? '' : ` · faltam ${money(-mv.end)}`,
-            mv.negativeDays ? ` · ${mv.negativeDays} dia(s) no vermelho` : ' · nenhum dia no vermelho'))),
-      h('ul', { class: 'sim-needs' },
-        h('li', null, h('span', { class: 'muted' }, 'Lucro mínimo para fechar no positivo'),
-          need(needEnd, 'não dá: as contas são grandes demais')),
-        h('li', null, h('span', { class: 'muted' }, 'Para não ficar nenhum dia no vermelho'),
-          need(needDays, 'não dá: o saldo já fica negativo antes de hoje'))));
-  }
-
-  $('#simAmount').addEventListener('input', renderSimReport);
-  $('#simForm').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const monthly = Money.parse($('#simAmount').value);
-    if (!(monthly > 0)) { $('#simError').textContent = 'Digite o lucro mensal. Ex.: 3.000,00'; return; }
-    simDlg.close();
-    setSim({ monthly, active: true }, 'Simulação ligada. Os saldos agora incluem o lucro simulado.');
-  });
-  $('#simOff').addEventListener('click', () => {
-    simDlg.close();
-    setSim({ ...sim, active: false }, 'Simulação desligada. Voltou ao saldo real.');
-  });
 
   // ---------- backup ----------
   $('#exportBtn').addEventListener('click', () => {
@@ -1183,9 +1048,8 @@ window.startApp = function startApp(ctx) {
   $('#prevMonth').addEventListener('click', () => goTo(Engine.addMonths(view, -1)));
   $('#nextMonth').addEventListener('click', () => goTo(Engine.addMonths(view, 1)));
   $('#monthLabel').addEventListener('click', () => goTo(thisMonth));
-  for (const b of document.querySelectorAll('[data-open-sim]')) b.addEventListener('click', openSim);
   $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) setTab(b.dataset.tab); });
-  window.addEventListener('hashchange', () => setTab(location.hash.slice(1)));
+  window.addEventListener('hashchange', () => setTab(location.hash.slice(1) === 'uber' ? 'diario' : location.hash.slice(1)));
   $('#todayAdd').addEventListener('click', () => openNew('entry', { date: today }));
   for (const b of document.querySelectorAll('[data-new]')) b.addEventListener('click', () => openNew(b.dataset.new));
   document.addEventListener('keydown', (e) => {
@@ -1195,7 +1059,7 @@ window.startApp = function startApp(ctx) {
     else if (e.key === 'n' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openNew('entry'); }
   });
 
-  // ---------- fechar o dia (modo Uber): só "entrou" e "saiu" do dia inteiro; km e horas opcionais ----------
+  // ---------- fechar o dia: só "entrou" e "saiu" do dia inteiro; km e horas opcionais ----------
   let editingShift = null;
   const optMoney = (sel) => { const v = $(sel).value.trim(); return v ? Money.parse(v) : 0; };
   const fmtMinutes = (m) => `${Math.floor(m / 60)}h${Engine.pad(m % 60)}`;
@@ -1241,7 +1105,7 @@ window.startApp = function startApp(ctx) {
     commit('Fechamento excluído.');
   }
 
-  // ---------- aba Uber ----------
+  // ---------- aba Diário ----------
   let uberPeriod = 'month';
   function periodRange(p) {
     if (p === 'week') {
@@ -1253,8 +1117,7 @@ window.startApp = function startApp(ctx) {
     return [`${ym}-01`, `${ym}-${Engine.pad(Engine.daysInMonth(ym))}`, label[0].toUpperCase() + label.slice(1)];
   }
 
-  function renderUber() {
-    if (!uberOn()) return;
+  function renderDaily() {
     setSeg($('#uberPeriod'), uberPeriod);
     const [from, to, label] = periodRange(uberPeriod);
     $('#uberRange').textContent = `${label} · ${dateShort(from)} a ${dateShort(to)}`;
@@ -1263,11 +1126,11 @@ window.startApp = function startApp(ctx) {
       h('span', { class: 'kpi-label' }, lbl), h('div', { class: 'kpi-value num' }, value), h('span', { class: 'kpi-sub' }, sub || '\u00a0'));
     fill($('#uberStats'),
       kpi('Lucro líquido', moneyEl('u-net', st.net, st.net < 0 ? 'c-out' : ''),
-        st.days ? `${st.days} dia(s) rodado(s) · média ${money(Math.round(st.net / st.days))}/dia` : 'nenhum dia fechado', 'kpi-hero'),
+        st.days ? `${st.days} dia(s) trabalhado(s) · média ${money(Math.round(st.net / st.days))}/dia` : 'nenhum dia fechado', 'kpi-hero'),
       kpi('Entrou', moneyEl('u-gross', st.gross), st.days ? `média ${money(Math.round(st.gross / st.days))} por dia` : ''),
-      kpi('Saiu', moneyEl('u-spent', st.spent), st.gross ? `combustível: ${Math.round(st.spentPct * 100)}% do que entrou` : '', 'kpi-out'),
+      kpi('Saiu', moneyEl('u-spent', st.spent), st.gross ? `gastos: ${Math.round(st.spentPct * 100)}% do que entrou` : '', 'kpi-out'),
       kpi('Lucro por km', st.perKmNet == null ? '—' : money(st.perKmNet), st.perKmNet == null ? 'opcional: anote os km' : `entrou ${money(st.perKmGross)}/km · ${st.km.toLocaleString('pt-BR')} km`),
-      kpi('Lucro por hora', st.perHourNet == null ? '—' : money(st.perHourNet), st.perHourNet == null ? 'opcional: anote as horas' : `${fmtMinutes(st.minutes)} rodando`));
+      kpi('Lucro por hora', st.perHourNet == null ? '—' : money(st.perHourNet), st.perHourNet == null ? 'opcional: anote as horas' : `${fmtMinutes(st.minutes)} trabalhando`));
 
     const monday = Engine.addDays(today, -((Engine.weekdayOf(today) + 6) % 7));
     const weeks = [];
@@ -1275,7 +1138,7 @@ window.startApp = function startApp(ctx) {
       const f = Engine.addDays(monday, -7 * i), t = Engine.addDays(f, 6);
       const w = Engine.uberStats(data, f, t);
       weeks.push({ label: dateShort(f), title: `Semana de ${dateShort(f)} a ${dateShort(t)}`, value: w.net,
-        tip: [`entrou ${money(w.gross)} · saiu ${money(w.spent)}`, `${w.days} dia(s) rodado(s)`] });
+        tip: [`entrou ${money(w.gross)} · saiu ${money(w.spent)}`, `${w.days} dia(s) trabalhado(s)`] });
     }
     Charts.bars($('#uberChart'), weeks, { height: 220, highlight: 7, ariaLabel: 'Lucro líquido por semana' });
 
@@ -1346,12 +1209,7 @@ window.startApp = function startApp(ctx) {
 
   $('#uberPeriod').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (b) { uberPeriod = b.dataset.value; renderUber(); }
-  });
-  $('#uberToggle').addEventListener('change', (e) => {
-    data.settings.uberMode = e.target.checked;
-    ensureGuardar();
-    commit(e.target.checked ? 'Modo Uber ligado: meta do dia, fechar o dia e aba Uber.' : 'Modo Uber desligado: visão pessoal.');
+    if (b) { uberPeriod = b.dataset.value; renderDaily(); }
   });
   $('#shiftCancel').addEventListener('click', () => resetShift());
 
@@ -1417,7 +1275,7 @@ window.startApp = function startApp(ctx) {
     navigator.serviceWorker.register('sw.js').catch(() => { /* sem offline, o app funciona igual */ });
   }
 
-  if (ensureGuardar()) ctx.save(data); // quem já usava o modo Uber ganha o "Guardar" do fim do mês
+  if (ensureGuardar()) ctx.save(data); // garante o "Guardar" do fim do mês
   history.replaceState(null, '', '#' + tab);
   resetShift();
   render();

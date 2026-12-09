@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/style.css?v=5">
+  <link rel="stylesheet" href="css/style.css?v=6">
 </head>
 <body>
   <!-- ================= ENTRADA (login / cadastro) ================= -->
@@ -25,7 +25,7 @@
       <ul class="auth-points">
         <li><i>🔒</i><div><strong>Criptografia ponta a ponta</strong><span>Seus números saem do aparelho embaralhados. Nem o servidor consegue ler.</span></div></li>
         <li><i>📅</i><div><strong>Saldo de cada dia</strong><span>Contas fixas, parcelas e o dia exato em que o saldo fica negativo.</span></div></li>
-        <li><i>🚗</i><div><strong>Modo Uber</strong><span>Meta diária, lucro de cada dia, R$/km e R$/hora.</span></div></li>
+        <li><i>📊</i><div><strong>Entrada e saída de cada dia</strong><span>Meta diária, lucro de cada dia, R$/km e R$/hora.</span></div></li>
       </ul>
       <div class="auth-card-mock">
         <span class="mock-label">Saldo previsto no fim do mês</span>
@@ -137,11 +137,6 @@
       </nav>
 
       <div class="top-right">
-        <label class="switch" title="Liga o controle próprio para motorista de aplicativo">
-          <input type="checkbox" id="uberToggle">
-          <span class="switch-track" aria-hidden="true"><span class="switch-thumb">🚗</span></span>
-          <span class="switch-label">Modo Uber</span>
-        </label>
         <button class="account-btn" id="accountBtn" aria-label="Minha conta">
           <span class="avatar" id="avatar">?</span>
           <span class="sync-dot" id="syncDot" aria-hidden="true"></span>
@@ -160,9 +155,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
         <span>Mês</span>
       </button>
-      <button role="tab" data-tab="uber" id="uberTab" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1.2-3.5h5.6L16 11"/><circle cx="8" cy="17.5" r="1.8"/><circle cx="16" cy="17.5" r="1.8"/></svg>
-        <span>Uber</span>
+      <button role="tab" data-tab="diario">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+        <span>Diário</span>
       </button>
       <button role="tab" data-tab="futuro">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9"/><path d="M15 6h6v6"/></svg>
@@ -187,18 +182,18 @@
           <div id="goalCard" class="glass panel goal-card"></div>
 
           <form id="shiftForm" class="glass panel shift-card" novalidate>
-            <div class="panel-head"><h2 id="shiftTitle">Fechar o dia</h2><span class="muted">o dia inteiro, de todos os apps</span></div>
+            <div class="panel-head"><h2 id="shiftTitle">Fechar o dia</h2><span class="muted">tudo o que entrou e saiu hoje</span></div>
             <div class="row">
               <label class="field"><span>Entrou</span><input id="sGross" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="sGrossHelp"></label>
               <label class="field"><span>Saiu</span><input id="sSpent" inputmode="decimal" autocomplete="off" placeholder="0,00" aria-describedby="sSpentHelp"></label>
             </div>
-            <p class="shift-help muted small"><span id="sGrossHelp">Entrou: o que caiu para você no dia (Uber, 99, particular), já sem pedágio e lanche.</span> <span id="sSpentHelp">Saiu: combustível do dia.</span></p>
+            <p class="shift-help muted small"><span id="sGrossHelp">Entrou: tudo o que você recebeu no dia, já sem pedágio e lanche.</span> <span id="sSpentHelp">Saiu: o que gastou no dia para trabalhar (ex.: combustível).</span></p>
             <details class="shift-more" id="shiftMore">
               <summary>Mais detalhes <em>(opcional)</em></summary>
               <div class="row">
                 <label class="field"><span>Data</span><input id="sDate" type="date"></label>
                 <label class="field"><span>Km rodados</span><input id="sKm" inputmode="numeric" autocomplete="off" placeholder="0"></label>
-                <label class="field"><span>Horas rodando</span><input id="sTime" autocomplete="off" placeholder="ex.: 8h30"></label>
+                <label class="field"><span>Horas trabalhadas</span><input id="sTime" autocomplete="off" placeholder="ex.: 8h30"></label>
               </div>
             </details>
             <p class="shift-result" id="shiftResult"></p>
@@ -256,8 +251,8 @@
       </div>
     </section>
 
-    <!-- ========== UBER ========== -->
-    <section class="tab-page" data-page="uber">
+    <!-- ========== DIÁRIO ========== -->
+    <section class="tab-page" data-page="diario">
       <div class="uber-head">
         <div class="segmented" id="uberPeriod" role="radiogroup" aria-label="Período">
           <button type="button" data-value="week">Esta semana</button>
@@ -292,11 +287,6 @@
           <div id="projection" class="projection"></div>
         </div>
         <div class="future-side">
-          <div class="glass panel sim-cta">
-            <h2>E se eu lucrar R$ X por mês?</h2>
-            <p class="muted">Teste um lucro mensal e veja se a conta fecha, sem mexer nos dados reais.</p>
-            <button class="btn btn-sim btn-block" data-open-sim>Saldo simulado</button>
-          </div>
           <div class="glass panel">
             <div class="panel-head"><h2>Quando o dinheiro libera</h2></div>
             <div id="releases" class="releases"></div>
@@ -349,7 +339,7 @@
 
       <label class="field">
         <span>Descrição</span>
-        <input id="fName" maxlength="80" autocomplete="off" placeholder="Ex.: Aluguel, Corrida Uber, Mercado">
+        <input id="fName" maxlength="80" autocomplete="off" placeholder="Ex.: Aluguel, Salário, Mercado">
       </label>
 
       <div class="row">
@@ -434,26 +424,6 @@
     </form>
   </dialog>
 
-  <!-- ========== diálogo: saldo simulado ========== -->
-  <dialog id="simDialog" class="dialog dialog-small">
-    <form id="simForm" method="dialog" novalidate>
-      <h3>Saldo simulado</h3>
-      <p class="muted">Quanto você espera de <strong>lucro por mês</strong> (o que sobra: Uber já tirando combustível, por exemplo). O valor entra dividido por dia, de hoje em diante. É só simulação: não vira lançamento e não vai para o backup.</p>
-      <label class="field">
-        <span>Lucro mensal</span>
-        <input id="simAmount" inputmode="decimal" autocomplete="off" placeholder="0,00">
-      </label>
-      <div id="simResult" class="sim-result"></div>
-      <p class="form-error" id="simError" role="alert"></p>
-      <div class="dialog-actions wrap">
-        <button type="button" class="btn btn-danger-ghost" id="simOff">Desligar simulação</button>
-        <span class="spacer"></span>
-        <button type="button" class="btn btn-ghost" data-close>Cancelar</button>
-        <button type="submit" class="btn btn-primary">Simular</button>
-      </div>
-    </form>
-  </dialog>
-
   <!-- ========== diálogo: minha conta ========== -->
   <dialog id="accountDialog" class="dialog dialog-small">
     <form method="dialog" novalidate>
@@ -488,14 +458,14 @@
   <div id="toast" class="toast" role="status" hidden></div>
 
   <!-- ordem importa: cada arquivo usa os anteriores; account.js é o último e liga tudo -->
-  <script src="js/config.js?v=5"></script>
-  <script src="js/money.js?v=5"></script>
-  <script src="js/engine.js?v=5"></script>
-  <script src="js/vault.js?v=5"></script>
-  <script src="js/cloud.js?v=5"></script>
-  <script src="js/storage.js?v=5"></script>
-  <script src="js/charts.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
-  <script src="js/account.js?v=5"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/money.js?v=6"></script>
+  <script src="js/engine.js?v=6"></script>
+  <script src="js/vault.js?v=6"></script>
+  <script src="js/cloud.js?v=6"></script>
+  <script src="js/storage.js?v=6"></script>
+  <script src="js/charts.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
+  <script src="js/account.js?v=6"></script>
 </body>
 </html>

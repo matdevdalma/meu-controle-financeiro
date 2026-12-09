@@ -1,6 +1,6 @@
 # Meu Controle Financeiro
 
-Controle financeiro pessoal em linha do tempo: calendário com saldo de cada dia, contas fixas mensais, parcelamentos, projeção dos próximos meses e um **Modo Uber** para quem dirige por aplicativo.
+Controle financeiro pessoal em linha do tempo: calendário com saldo de cada dia, contas fixas mensais, parcelamentos, projeção dos próximos meses e a **entrada e saída de cada dia**, com meta diária.
 
 HTML, CSS e JavaScript puros, sem framework. Funciona de dois jeitos:
 
@@ -20,22 +20,20 @@ O login usa o Firebase (passo a passo em [SETUP-FIREBASE.md](SETUP-FIREBASE.md))
 4. Lance os avulsos do dia a dia. Os lançamentos de hoje para trás entram como pagos.
 5. Marque ✓ quando pagar/receber. Conta de valor variável (luz, água): **Este mês** → valor só deste mês.
 
-## Modo Uber (liga/desliga no topo)
+## Entrada e saída de cada dia
 
-- **Desligado** (pessoa comum): a aba Hoje mostra **"Quanto posso gastar hoje"**, o que sobra no mês dividido pelos dias restantes.
-- **Ligado** (motorista):
-  - **Fechar o dia**: só *Entrou* (o que caiu, já sem pedágio e lanche) e *Saiu* (combustível) do dia inteiro, somando todos os apps. Km, horas e data são opcionais. É um fechamento por dia: fechar de novo substitui o anterior.
-  - **Plano, de meta em meta**: parte do que você tem em caixa hoje e segue o saldo dia a dia. A cada conta que o saldo não cobre, divide o que falta pelos dias de trabalho até ela (semana de 6 dias, folga no domingo, ajustável). Depois dela, o ritmo muda para a próxima meta. A última meta do mês é o **Guardar**.
-  - **Guardar**: conta fixa de verdade (R$ 1.000 por padrão, ajustável no card da meta) no último dia de cada mês. Sai do saldo, aparece em Contas e no calendário, e dá para marcar ✓ quando guardar.
-  - **Simulação**: cada dia de trabalho futuro recebe esse valor como *ganho simulado* em **valor bruto** (o combustível sai dele; a conta do combustível fica com você). Aparece numa cor própria (verde-água, tracejado, com ≈) no calendário, na linha do tempo, nos gráficos, no resumo e na projeção. O botão **Simulação** liga e desliga.
-  - **Aba Uber**: lucro, entrou, saiu, R$/km e R$/hora; lucro por semana; lucro médio por dia da semana; e a **entrada e saída de cada dia** do período (dia fechado, folga, não fechado ou meta simulada).
+- **Fechar o dia**: só *Entrou* (tudo o que você recebeu, já sem pedágio e lanche) e *Saiu* (o que gastou para trabalhar, ex.: combustível) do dia inteiro. Km, horas e data são opcionais. É um fechamento por dia: fechar de novo substitui o anterior.
+- **Plano, de meta em meta**: parte do que você tem em caixa hoje e segue o saldo dia a dia. A cada conta que o saldo não cobre, divide o que falta pelos dias de trabalho até ela (semana de 6 dias, folga no domingo, ajustável). Depois dela, o ritmo muda para a próxima meta. A última meta do mês é o **Guardar**.
+- **Guardar**: conta fixa de verdade (R$ 1.000 por padrão, ajustável no card da meta) no último dia de cada mês. Sai do saldo, aparece em Contas e no calendário, e dá para marcar ✓ quando guardar.
+- **Simulação**: cada dia de trabalho futuro recebe esse valor como *ganho simulado* em **valor bruto** (os gastos do dia saem dele). Aparece numa cor própria (verde-água, tracejado, com ≈) no calendário, na linha do tempo, nos gráficos, no resumo e na projeção. O botão **Simulação** liga e desliga.
+- **Aba Diário**: lucro, entrou, saiu, R$/km e R$/hora; lucro por semana; lucro médio por dia da semana; e a **entrada e saída de cada dia** do período (dia fechado, folga, não fechado ou meta simulada).
 
 ## Abas
 
-- **Hoje**: cartão com o saldo, meta/limite do dia, fechar o dia, alerta dos próximos 7 dias.
+- **Hoje**: cartão com o saldo, meta do dia, fechar o dia, alerta dos próximos 7 dias.
 - **Mês**: gráfico do saldo dia a dia, calendário, painel do dia, linha do tempo e categorias.
-- **Uber**: só com o Modo Uber ligado.
-- **Futuro**: gráfico e lista de 12 meses, saldo simulado ("e se eu lucrar R$ X por mês?") e quando cada parcela libera dinheiro.
+- **Diário**: entrada, saída e lucro de cada dia, por semana e por dia da semana.
+- **Futuro**: gráfico e lista de 12 meses e quando cada parcela libera dinheiro.
 - **Contas**: contas fixas e parcelamentos.
 
 Atalhos: `N` novo lançamento · `Alt + ←/→` muda o mês.
